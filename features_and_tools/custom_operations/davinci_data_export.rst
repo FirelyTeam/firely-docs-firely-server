@@ -240,7 +240,7 @@ See the section "Filtering export results with SMART scopes" on :ref:`feature_bu
 Patient opt-out
 ^^^^^^^^^^^^^^^
 
-A patient opts out of Provider Access with a Provider Access Consent (`PDex Provider Consent profile <https://hl7.org/fhir/us/davinci-pdex/STU2.2/StructureDefinition-pdex-provider-consent.html>`_). The Consent refers to the patient in ``Consent.patient``. Firely Server excludes the patient from an export when such a Consent is ``active``, its ``provision.period`` covers the time of the export, and ``provision.type`` is ``deny``.
+A patient opts out of Provider Access with a Provider Access Consent (`PDex Provider Consent profile <https://hl7.org/fhir/us/davinci-pdex/STU2.2/StructureDefinition-pdex-provider-consent.html>`_). The Consent refers to the patient in ``Consent.patient``. Firely Server excludes the patient from an export when such a Consent is ``active``, ``provision.type`` is ``deny``, and it has no ``provision.period`` or one that covers the time of the export. A period with only a start or only an end is open on the other side.
 
 Firely Server recognises a Provider Access Consent by any of these:
 
@@ -248,19 +248,19 @@ Firely Server recognises a Provider Access Consent by any of these:
 * the profile ``http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-provider-consent`` in ``meta.profile``, unless the deprecated root extension ``pdex-provider-access-use-case`` is set to ``false``;
 * the deprecated root extension ``pdex-provider-access-use-case`` set to ``true``.
 
-**Opting out of every provider.** A deny Consent that names no provider excludes the patient from the export of every Group.
+**Opting out of every provider.** A deny Consent that names no provider excludes the patient from the export of every Group. So does a deny Consent whose named providers identify none of the current Groups on the server.
 
-**Opting out of single providers.** A deny Consent can name the providers it is about in ``provision.actor``. Give each such actor the role ``http://terminology.hl7.org/CodeSystem/v3-ParticipationType|IRCP`` (information recipient) and put the provider's identifier in ``reference.identifier``. The Consent then excludes the patient only from the export of a Group that one of these identifiers identifies. An identifier identifies a Group when its system and value equal:
+**Opting out of single providers.** A deny Consent can name the providers it is about in ``provision.actor``. Give each such actor the role ``http://terminology.hl7.org/CodeSystem/v3-ParticipationType|IRCP`` (information recipient) and put the provider's identifier in ``reference.identifier``. When at least one of these identifiers identifies a Group, the Consent excludes the patient only from the export of the Groups they identify. An identifier identifies a Group when its system and value equal:
 
 * an entry of ``Group.identifier``, or
 * the identifier in the ATR extension ``http://hl7.org/fhir/us/davinci-atr/StructureDefinition/atr-intended-recipient-identifier-extension`` of the Group.
 
 An identifier without a system identifies no Group. Other actors, such as the payer as the source of the Consent, are not providers the Consent is about.
 
-Firely Server reads the providers from the root ``Consent.provision`` only, not from nested provisions. A provider given only as a literal ``reference``, or with a role coding that differs from the one above, is not read as a provider. A deny Consent with no provider that Firely Server reads excludes the patient from the export of every Group.
+Firely Server reads the providers from the root ``Consent.provision`` only, not from nested provisions. A provider given only as a literal ``reference``, or with a role coding that differs from the one above, is not read as a provider. A deny Consent with no provider that Firely Server reads, or whose providers identify no current Group, excludes the patient from the export of every Group.
 
 .. note::
-	A provider-specific opt-out is enforced on the provider organization, not on single practitioners. Firely Server matches the identifiers of the Group itself, such as the organization-level (Type 2) NPI or the TIN of the provider. It does not match the identifiers of the Organization or Practitioner the Group refers to. A Consent that names the individual (Type 1) NPI of a practitioner excludes the patient from no export, unless a Group carries that NPI itself. To keep their records from one practitioner, a patient opts out of the practitioner's organization, or of every provider.
+	A provider-specific opt-out is enforced on the provider organization, not on single practitioners. Firely Server matches the identifiers of the Group itself, such as the organization-level (Type 2) NPI or the TIN of the provider. It does not match the identifiers of the Organization or Practitioner the Group refers to. A Consent that names only the individual (Type 1) NPI of a practitioner identifies no Group, unless a Group carries that NPI itself, so it excludes the patient from every export. To keep their records from one practitioner only, a patient opts out of the practitioner's organization.
 
 Example of a Consent that keeps the patient's records from the provider with NPI ``1234567890``:
 

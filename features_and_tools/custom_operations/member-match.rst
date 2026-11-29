@@ -144,9 +144,8 @@ The match is still limited:
   ``$member-match`` is set to ``Never``;
 * to the patient compartment of the token, if the token has patient-level scopes.
 
-A client that is bound to an :ref:`AccessPolicy <feature_accesscontrol_permissions>` still needs read scopes on
-``Patient`` and ``Coverage``. The operation scope does not lift the restrictions of the AccessPolicy: the client is
-matched only against the Patients and Coverages that the AccessPolicy lets it read.
+An :ref:`AccessPolicy <feature_accesscontrol_permissions>` does not limit the match. An AccessPolicy restricts the read
+scopes of a client, and the match uses none. Give the operation scope only to clients that may match any member.
 
 If you remove ``OperationScope`` from the configuration of ``$member-match``, the match runs with the read scopes of the
 client instead. The client then needs read scopes on ``Patient`` and ``Coverage``, and is matched only against the

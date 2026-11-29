@@ -113,3 +113,35 @@ The operation has a single option that can be set in the :ref:`appsettings <conf
 
 If this setting is set to ``true``, the operation will allow for a match based on demographic information only.
 Otherwise (by default) the operation requires an identifier element in either the Patient or Coverage resource parameter.
+Authorization
+^^^^^^^^^^^^^
+
+With :ref:`SMART on FHIR authorization <feature_accesscontrol>` enabled, a client calls ``$member-match`` with the operation scope
+``http://hl7.org/fhir/us/davinci-hrex/OperationDefinition/member-match``. That is the scope that the Da Vinci PDex
+Implementation Guide proposes for the operation. Firely Server sets it by default in the ``Operations`` section of the
+:ref:`appsettings <disable_interactions>`:
+
+.. code-block:: json
+
+    "Operations": {
+        "$member-match": {
+            "Name": "$member-match",
+            "Level": [ "Type" ],
+            "Enabled": true,
+            "OperationScope": "http://hl7.org/fhir/us/davinci-hrex/OperationDefinition/member-match",
+            "RequireAuthorization": "WhenAuthEnabled",
+            "RequireTenant": "WhenTenancyEnabled"
+        }
+    }
+
+A token without the operation scope is refused with ``403 Forbidden``. The operation scope is enough to run the match:
+the client needs no read scopes on ``Patient`` or ``Coverage``. Do not give a client ``system/Patient.rs`` or
+``system/Coverage.rs`` only to call ``$member-match``, because those scopes let it read every member directly.
+The match is still limited:
+
+* to the tenant of the request, with :ref:`virtual tenants <feature_multitenancy>`;
+* to the patient compartment of the token, if the token has a patient context.
+
+If you remove ``OperationScope`` from the configuration of ``$member-match``, the match runs with the read scopes of the
+client instead. The client then needs read scopes on ``Patient`` and ``Coverage``, and is matched only against the
+Patients and Coverages those scopes let it read.

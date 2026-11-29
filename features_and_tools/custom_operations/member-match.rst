@@ -113,6 +113,7 @@ The operation has a single option that can be set in the :ref:`appsettings <conf
 
 If this setting is set to ``true``, the operation will allow for a match based on demographic information only.
 Otherwise (by default) the operation requires an identifier element in either the Patient or Coverage resource parameter.
+
 Authorization
 ^^^^^^^^^^^^^
 
@@ -139,8 +140,13 @@ the client needs no read scopes on ``Patient`` or ``Coverage``. Do not give a cl
 ``system/Coverage.rs`` only to call ``$member-match``, because those scopes let it read every member directly.
 The match is still limited:
 
-* to the tenant of the request, with :ref:`virtual tenants <feature_multitenancy>`;
-* to the patient compartment of the token, if the token has a patient context.
+* to the tenant of the request, with :ref:`virtual tenants <feature_multitenancy>`, unless ``RequireTenant`` of
+  ``$member-match`` is set to ``Never``;
+* to the patient compartment of the token, if the token has patient-level scopes.
+
+A client that is bound to an :ref:`AccessPolicy <feature_accesscontrol_permissions>` still needs read scopes on
+``Patient`` and ``Coverage``. The operation scope does not lift the restrictions of the AccessPolicy: the client is
+matched only against the Patients and Coverages that the AccessPolicy lets it read.
 
 If you remove ``OperationScope`` from the configuration of ``$member-match``, the match runs with the read scopes of the
 client instead. The client then needs read scopes on ``Patient`` and ``Coverage``, and is matched only against the

@@ -328,7 +328,7 @@ The following FHIR core search parameters must be supported, and the resources t
 
 The export answers ``501`` when Provider Access Consents exist and none of them is indexed for ``provision.type``. It also answers ``501`` when a Consent is indexed for a provider and the exported Group has an identifier or an intended-recipient extension that is not indexed, because an opt-out naming that identifier would then not be limited to this Group. The server log names the search parameter to load, or the reindex to run.
 
-To stop using provider-specific opt-outs, erase the index data with a reindex using ``exclude=Consent.provider-access-recipient`` (see :ref:`feature_customsp_reindex`). Removing the search parameter alone leaves that data in place, and the providers indexed before then still limit each deny Consent to the Groups they identify.
+To stop using provider-specific opt-outs, remove the ``provider-access-recipient`` search parameter. Every deny Consent then excludes the patient from every export, also while the index data of the search parameter is still stored. To erase that data as well, reindex with ``exclude=Consent.provider-access-recipient`` (see :ref:`feature_customsp_reindex`).
 
 The two Firely search parameters:
 

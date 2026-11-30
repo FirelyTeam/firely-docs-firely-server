@@ -248,7 +248,7 @@ Firely Server recognises a Provider Access Consent by any of these:
 * the profile ``http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-provider-consent`` in ``meta.profile``, unless the deprecated root extension ``pdex-provider-access-use-case`` is set to ``false``;
 * the deprecated root extension ``pdex-provider-access-use-case`` set to ``true``.
 
-**Opting out of every provider.** A deny Consent that names no provider excludes the patient from the export of every Group. So does a deny Consent whose named providers identify none of the current Groups on the server.
+**Opting out of every provider.** A deny Consent that names no provider excludes the patient from the export of every Group. So does a deny Consent whose named providers identify none of the current Groups in the tenant of the export. With virtual tenants, a Group in another tenant does not count.
 
 **Opting out of single providers.** A deny Consent can name the providers it is about in ``provision.actor``. Give each such actor the role ``http://terminology.hl7.org/CodeSystem/v3-ParticipationType|IRCP`` (information recipient) and put the provider's identifier in ``reference.identifier``. When at least one of these identifiers identifies a Group, the Consent excludes the patient only from the export of the Groups they identify. An identifier identifies a Group when its system and value equal:
 
@@ -257,7 +257,7 @@ Firely Server recognises a Provider Access Consent by any of these:
 
 An identifier without a system identifies no Group. Other actors, such as the payer as the source of the Consent, are not providers the Consent is about.
 
-Firely Server reads the providers from the root ``Consent.provision`` only, not from nested provisions. A provider given only as a literal ``reference``, or with a role coding that differs from the one above, is not read as a provider. A deny Consent with no provider that Firely Server reads, or whose providers identify no current Group, excludes the patient from the export of every Group.
+Firely Server reads the providers from the root ``Consent.provision`` only, not from nested provisions. A provider given only as a literal ``reference``, or with a role coding that differs from the one above, is not read as a provider. A deny Consent with no provider that Firely Server reads, or whose providers identify no current Group in the tenant of the export, excludes the patient from the export of every Group.
 
 .. note::
 	A provider-specific opt-out is enforced on the provider organization, not on single practitioners. Firely Server matches the identifiers of the Group itself, such as the organization-level (Type 2) NPI or the TIN of the provider. It does not match the identifiers of the Organization or Practitioner the Group refers to. A Consent that names only the individual (Type 1) NPI of a practitioner identifies no Group, unless a Group carries that NPI itself, so it excludes the patient from every export. To keep their records from one practitioner only, a patient opts out of the practitioner's organization.
@@ -294,7 +294,9 @@ Example of a Consent that keeps the patient's records from the provider with NPI
 Search parameters
 """""""""""""""""
 
-The opt-out filter reads the Consents and Groups through these search parameters. Load each one as a ``SearchParameter`` resource in the administration database (see :ref:`feature_customsp`) and reindex the resources it is on.
+The opt-out filter reads the Consents and Groups through search parameters.
+
+Load the following search parameters as ``SearchParameter`` resources in the administration database (see :ref:`feature_customsp`), and reindex the resources they are on:
 
 .. list-table::
 	:header-rows: 1
@@ -302,9 +304,6 @@ The opt-out filter reads the Consents and Groups through these search parameters
 	* - Code
 	  - Canonical URL
 	  - Needed for
-	* - ``category`` (Consent)
-	  - FHIR core
-	  - Recognising a Provider Access Consent. Without it, the export answers ``501``.
 	* - ``provision-type`` (Consent)
 	  - ``http://hl7.org/fhir/us/davinci-pdex/SearchParameter/pdex-consent-provision-type``
 	  - Recognising a deny. The deprecated ``decision`` search parameter still works.
@@ -315,7 +314,19 @@ The opt-out filter reads the Consents and Groups through these search parameters
 	  - ``http://fire.ly/fhir/SearchParameter/Group-atr-intended-recipient``
 	  - Matching a provider by the intended-recipient extension of a Group.
 
-The export answers ``501`` when Provider Access Consents exist and none of them is indexed for ``provision.type``. It also answers ``501`` when a Consent is indexed for a provider and the exported Group has an identifier or an intended-recipient extension that is not indexed, because an opt-out naming that identifier would then not be applied. The server log names the search parameter to load.
+The following FHIR core search parameters must be supported, and the resources they are on must be indexed for them. A Consent or Group stored before the search parameter was supported needs a reindex:
+
+.. list-table::
+	:header-rows: 1
+
+	* - Code
+	  - Needed for
+	* - ``category`` (Consent)
+	  - Recognising a Provider Access Consent. Without it, the export answers ``501``.
+	* - ``identifier`` (Group)
+	  - Matching a provider by an entry of ``Group.identifier``. When a Consent names a provider and the identifier of the exported Group is not indexed, the export answers ``501``.
+
+The export answers ``501`` when Provider Access Consents exist and none of them is indexed for ``provision.type``. It also answers ``501`` when a Consent is indexed for a provider and the exported Group has an identifier or an intended-recipient extension that is not indexed, because an opt-out naming that identifier would then not be limited to this Group. The server log names the search parameter to load, or the reindex to run.
 
 To stop using provider-specific opt-outs, erase the index data with a reindex using ``exclude=Consent.provider-access-recipient`` (see :ref:`feature_customsp_reindex`). Removing the search parameter alone leaves that data in place, and the providers indexed before then still limit each deny Consent to the Groups they identify.
 

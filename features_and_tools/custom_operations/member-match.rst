@@ -151,6 +151,45 @@ With ``EnforceAccessPolicies`` enabled, a client whose ``fhirUser`` claim is a `
 AccessPolicy to use the operation scope, as it must be for system-level scopes. Without one, the request is refused with
 ``401 Unauthorized``.
 
+For example, bind a payer client with the ``fhirUser`` claim ``Device/payer-abc`` to an AccessPolicyDefinition in the
+administration endpoint:
+
+.. code-block:: http
+
+    PUT [firely-server-base]/administration/AccessPolicyDefinition/PayerToPayerClients HTTP/1.1
+    Content-Type: application/fhir+json
+
+.. code-block:: json
+
+    {
+        "resourceType": "AccessPolicyDefinition",
+        "id": "PayerToPayerClients",
+        "url": "[firely-server-base]/administration/AccessPolicyDefinition/PayerToPayerClients",
+        "status": "active",
+        "policy": [{
+            "type": { "coding": [{ "code": "smart-v2" }] },
+            "restriction": ["system/Organization.rs"]
+        }]
+    }
+
+.. code-block:: http
+
+    PUT [firely-server-base]/AccessPolicy/payer-abc HTTP/1.1
+    Content-Type: application/fhir+json
+
+.. code-block:: json
+
+    {
+        "resourceType": "AccessPolicy",
+        "id": "payer-abc",
+        "subject": [{ "reference": "Device/payer-abc" }],
+        "instantiatesCanonical": ["[firely-server-base]/administration/AccessPolicyDefinition/PayerToPayerClients"]
+    }
+
+The ``restriction`` of the AccessPolicyDefinition limits only the read scopes in the client's token. It does not change
+which members ``$member-match`` can match. A token with only the operation scope reads nothing, whatever the
+restriction allows. Choose a restriction that fits the other requests of the client.
+
 If you remove ``OperationScope`` from the configuration of ``$member-match``, the match runs with the read scopes of the
 client instead. The client then needs read scopes on ``Patient`` and ``Coverage``, and is matched only against the
 Patients and Coverages those scopes let it read.

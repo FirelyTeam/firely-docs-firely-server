@@ -147,6 +147,10 @@ The match is still limited:
 An :ref:`AccessPolicy <feature_accesscontrol_permissions>` does not limit the match. An AccessPolicy restricts the read
 scopes of a client, and the match uses none. Give the operation scope only to clients that may match any member.
 
+With ``EnforceAccessPolicies`` enabled, a client whose ``fhirUser`` claim is a ``Device`` must be bound to at least one
+AccessPolicy to use the operation scope, as it must be for system-level scopes. Without one, the request is refused with
+``401 Unauthorized``.
+
 If you remove ``OperationScope`` from the configuration of ``$member-match``, the match runs with the read scopes of the
 client instead. The client then needs read scopes on ``Patient`` and ``Coverage``, and is matched only against the
 Patients and Coverages those scopes let it read.

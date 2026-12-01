@@ -94,9 +94,7 @@ Prerequisites
 There are a few prerequisites specifically for this export.
 
 1. The DaVinci ATR specific conformance resources must be loaded in the administration database. See :ref:`conformance`.
-2. The base FHIR ``category`` search parameter on ``Consent`` must be supported, and the PDex 2.2.0 search parameter
-   ``http://hl7.org/fhir/us/davinci-pdex/SearchParameter/pdex-consent-provision-type`` (code ``provision-type``) must be loaded.
-   In order to be able to use ``provision-type``, execute the following REST call:
+2. The Consent search parameters that the opt-out filter uses must be loaded and indexed. Firely Server does not load them by default. See :ref:`davinci_data_export_opt_out` for the list, and reindex after loading them:
 
 .. code-block:: http
 
@@ -105,10 +103,7 @@ There are a few prerequisites specifically for this export.
 
 .. code-block:: text
 
-	include=Consent.category,Consent.provision-type
-
-The deprecated ``decision`` and ``DaVinci-pdex-provider-access-use-case`` search parameters still work when loaded, but
-``$davinci-data-export`` logs a warning for each. See "Security and authorization" below.
+	include=Consent.provision-type,Consent.provider-access-recipient,Group.atr-intended-recipient
 
 
 $davinci-data-export
@@ -236,15 +231,7 @@ Security and authorization
 
 When SMART on FHIR is enabled, the same token and scope behavior used by BDE applies to DaVinci Data Export task initiation and retrieval endpoints. There is one additional requirement: as the DaVinci Data Export checks for consent (a Patient can opt-out) the DaVinci Data Export requires read access to Consent resources.
 
-The opt-out Consent must be associated with the patient through the standard Consent.patient reference. Firely Server treats a Consent as a **Provider Access Consent** — and checks it for a ``deny`` opt-out — when:
-
-* it has the category ``http://hl7.org/fhir/us/davinci-pdex/CodeSystem/pdex-consent-api-purpose|provider-access``, as PDex 2.2.0 requires, **or**
-* it carries the deprecated root extension ``pdex-provider-access-use-case`` set to ``true``, **or**
-* it conforms to the DaVinci PDex IG's Provider Consent profile (http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-provider-consent), listed in ``meta.profile``, without that deprecated extension (see IG `PDex Provider Consent profile <https://hl7.org/fhir/us/davinci-pdex/STU2.2/StructureDefinition-pdex-provider-consent.html>`_).
-
-Firely Server treats ``Consent.provision.type = deny`` as an opt-out when it is indexed by the PDex ``provision-type`` search parameter (canonical ``http://hl7.org/fhir/us/davinci-pdex/SearchParameter/pdex-consent-provision-type``), or by the deprecated ``decision`` search parameter.
-
-The export will exclude patients that have an applicable opt-out Consent in place.
+The export excludes patients that have opted out, as described in :ref:`davinci_data_export_opt_out`.
 
 .. note::
 
@@ -253,6 +240,132 @@ The export will exclude patients that have an applicable opt-out Consent in plac
 	``$davinci-data-export`` answers ``501 Not Implemented`` when the ``category`` search parameter of Consent is not supported, or when Provider Access Consents exist but none of them is indexed for ``Consent.provision.type``.
 
 See the section "Filtering export results with SMART scopes" on :ref:`feature_bulkdataexport`.
+
+.. _davinci_data_export_opt_out:
+
+Patient opt-out
+^^^^^^^^^^^^^^^
+
+A patient opts out of Provider Access with a Provider Access Consent (`PDex Provider Consent profile <https://hl7.org/fhir/us/davinci-pdex/STU2.2/StructureDefinition-pdex-provider-consent.html>`_). The Consent refers to the patient in ``Consent.patient``. Firely Server excludes the patient from an export when such a Consent is ``active``, ``provision.type`` is ``deny``, and it has no ``provision.period`` or one that covers the time of the export. A period with only a start or only an end is open on the other side.
+
+Firely Server recognises a Provider Access Consent by any of these:
+
+* the category ``http://hl7.org/fhir/us/davinci-pdex/CodeSystem/pdex-consent-api-purpose|provider-access``, as PDex 2.2.0 requires;
+* the profile ``http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-provider-consent`` in ``meta.profile``, unless the deprecated root extension ``pdex-provider-access-use-case`` is set to ``false``;
+* the deprecated root extension ``pdex-provider-access-use-case`` set to ``true``.
+
+**Opting out of every provider.** A deny Consent that names no provider excludes the patient from the export of every Group. So does a deny Consent whose named providers identify none of the current Groups in the tenant of the export. With virtual tenants, a Group in another tenant does not count.
+
+**Opting out of single providers.** A deny Consent can name the providers it is about in ``provision.actor``. Give each such actor the role ``http://terminology.hl7.org/CodeSystem/v3-ParticipationType|IRCP`` (information recipient) and put the provider's identifier in ``reference.identifier``. When at least one of these identifiers identifies a Group, the Consent excludes the patient only from the export of the Groups they identify. An identifier identifies a Group when its system and value equal:
+
+* an entry of ``Group.identifier``, or
+* the identifier in the ATR extension ``http://hl7.org/fhir/us/davinci-atr/StructureDefinition/atr-intended-recipient-identifier-extension`` of the Group.
+
+An identifier without a system identifies no Group. Other actors, such as the payer as the source of the Consent, are not providers the Consent is about.
+
+Firely Server reads the providers from the root ``Consent.provision`` only, not from nested provisions. A provider given only as a literal ``reference``, or with a role coding that differs from the one above, is not read as a provider. A deny Consent with no provider that Firely Server reads, or whose providers identify no current Group in the tenant of the export, excludes the patient from the export of every Group.
+
+.. note::
+	A provider-specific opt-out is enforced on the provider organization, not on single practitioners. Firely Server matches the identifiers of the Group itself, such as the organization-level (Type 2) NPI or the TIN of the provider. It does not match the identifiers of the Organization or Practitioner the Group refers to. A Consent that names only the individual (Type 1) NPI of a practitioner identifies no Group, unless a Group carries that NPI itself, so it excludes the patient from every export. To keep their records from one practitioner only, a patient opts out of the practitioner's organization.
+
+Example of a Consent that keeps the patient's records from the provider with NPI ``1234567890``:
+
+.. code-block:: json
+
+	{
+	  "resourceType": "Consent",
+	  "status": "active",
+	  "scope": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/consentscope", "code": "patient-privacy" }] },
+	  "category": [
+	    { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode", "code": "IDSCL" }] },
+	    { "coding": [{ "system": "http://hl7.org/fhir/us/davinci-pdex/CodeSystem/pdex-consent-api-purpose", "code": "provider-access" }] }
+	  ],
+	  "patient": { "reference": "Patient/example" },
+	  "provision": {
+	    "type": "deny",
+	    "period": { "start": "2026-01-01" },
+	    "actor": [
+	      {
+	        "role": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type", "code": "performer" }] },
+	        "reference": { "identifier": { "system": "http://hl7.org/fhir/sid/us-npi", "value": "9876543210" }, "display": "Example Health Plan" }
+	      },
+	      {
+	        "role": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType", "code": "IRCP" }] },
+	        "reference": { "identifier": { "system": "http://hl7.org/fhir/sid/us-npi", "value": "1234567890" } }
+	      }
+	    ]
+	  }
+	}
+
+Search parameters
+"""""""""""""""""
+
+The opt-out filter reads the Consents and Groups through search parameters.
+
+Load the following search parameters as ``SearchParameter`` resources in the administration database (see :ref:`feature_customsp`), and reindex the resources they are on:
+
+.. list-table::
+	:header-rows: 1
+
+	* - Code
+	  - Canonical URL
+	  - Needed for
+	* - ``provision-type`` (Consent)
+	  - ``http://hl7.org/fhir/us/davinci-pdex/SearchParameter/pdex-consent-provision-type``
+	  - Recognising a deny. The deprecated ``decision`` search parameter still works.
+	* - ``provider-access-recipient`` (Consent)
+	  - ``http://fire.ly/fhir/SearchParameter/Consent-provider-access-recipient``
+	  - Opting out of single providers. Without it, every deny Consent excludes the patient from every export.
+	* - ``atr-intended-recipient`` (Group)
+	  - ``http://fire.ly/fhir/SearchParameter/Group-atr-intended-recipient``
+	  - Matching a provider by the intended-recipient extension of a Group.
+
+The following FHIR core search parameters must be supported, and the resources they are on must be indexed for them. A Consent or Group stored before the search parameter was supported needs a reindex:
+
+.. list-table::
+	:header-rows: 1
+
+	* - Code
+	  - Needed for
+	* - ``category`` (Consent)
+	  - Recognising a Provider Access Consent. Without it, the export answers ``501``.
+	* - ``identifier`` (Group)
+	  - Matching a provider by an entry of ``Group.identifier``. When a Consent names a provider and the identifier of the exported Group is not indexed, the export answers ``501``.
+
+The export answers ``501`` when Provider Access Consents exist and none of them is indexed for ``provision.type``. It also answers ``501`` when a Consent is indexed for a provider and the exported Group has an identifier or an intended-recipient extension that is not indexed, because an opt-out naming that identifier would then not be limited to this Group. The server log names the search parameter to load, or the reindex to run.
+
+To stop using provider-specific opt-outs, remove the ``provider-access-recipient`` search parameter. Every deny Consent then excludes the patient from every export, also while the index data of the search parameter is still stored. To erase that data as well, reindex with ``exclude=Consent.provider-access-recipient`` (see :ref:`feature_customsp_reindex`).
+
+The two Firely search parameters:
+
+.. code-block:: json
+
+	{
+	  "resourceType": "SearchParameter",
+	  "url": "http://fire.ly/fhir/SearchParameter/Consent-provider-access-recipient",
+	  "name": "ProviderAccessRecipient",
+	  "status": "active",
+	  "description": "The providers a Provider Access Consent names as information recipients (role IRCP), by their identifier.",
+	  "code": "provider-access-recipient",
+	  "base": ["Consent"],
+	  "type": "token",
+	  "expression": "Consent.provision.actor.where(role.coding.where(system = 'http://terminology.hl7.org/CodeSystem/v3-ParticipationType' and code = 'IRCP').exists()).reference.identifier"
+	}
+
+.. code-block:: json
+
+	{
+	  "resourceType": "SearchParameter",
+	  "url": "http://fire.ly/fhir/SearchParameter/Group-atr-intended-recipient",
+	  "name": "AtrIntendedRecipient",
+	  "status": "active",
+	  "description": "The provider an ATR Group is meant for, by the identifier in its intended-recipient extension.",
+	  "code": "atr-intended-recipient",
+	  "base": ["Group"],
+	  "type": "token",
+	  "expression": "Group.extension('http://hl7.org/fhir/us/davinci-atr/StructureDefinition/atr-intended-recipient-identifier-extension').value.ofType(Identifier)"
+	}
+
 
 Restrict clients to DaVinci Data Export only
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

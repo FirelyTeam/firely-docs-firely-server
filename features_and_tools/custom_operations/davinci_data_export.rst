@@ -233,6 +233,12 @@ When SMART on FHIR is enabled, the same token and scope behavior used by BDE app
 
 The export excludes patients that have opted out, as described in :ref:`davinci_data_export_opt_out`.
 
+.. note::
+
+	The ``decision`` and ``DaVinci-pdex-provider-access-use-case`` search parameters are deprecated and will be removed in a future version. Both keep working when loaded, and the export logs a warning for each. Use the PDex ``provision-type`` search parameter instead of ``decision``, and the ``provider-access`` category instead of the root extension.
+
+	``$davinci-data-export`` answers ``501 Not Implemented`` when the ``category`` search parameter of Consent is not supported, or when Provider Access Consents exist but none of them is indexed for ``Consent.provision.type``.
+
 See the section "Filtering export results with SMART scopes" on :ref:`feature_bulkdataexport`.
 
 .. _davinci_data_export_opt_out:

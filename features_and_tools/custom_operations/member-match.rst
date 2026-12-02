@@ -58,7 +58,18 @@ The Consent must have:
 * a ``provision`` with ``type`` ``permit``;
 * ``provision.actor`` roles with the codings ``http://terminology.hl7.org/CodeSystem/provenance-participant-type|performer`` and ``http://terminology.hl7.org/CodeSystem/v3-ParticipationType|IRCP``;
 * a ``provision.action`` coding ``http://terminology.hl7.org/CodeSystem/consentaction|disclose``.
-    
+
+Required scopes
+---------------
+
+By default the operation requires the operation scope ``http://hl7.org/fhir/us/davinci-hrex/OperationDefinition/member-match``, configured as ``Operations:$member-match:OperationScope`` (see :ref:`disable_interactions`). A token that holds this scope does not need read scopes on ``Patient`` or ``Coverage`` to perform the match.
+
+The match is still limited to the request's tenant, and to the token's patient compartment when the token holds patient-level scopes. An ``AccessPolicy`` does not limit the match, because it restricts read scopes and the match needs none. Give the operation scope only to clients that may match any member.
+
+If a client holds ``system/Patient.rs`` and ``system/Coverage.rs`` only to call ``$member-match``, remove them: they let the client read every member directly. Removing ``OperationScope`` from the configuration makes the match require those read scopes again.
+
+With ``SmartAuthorizationOptions:EnforceAccessPolicies`` enabled, a client whose ``fhirUser`` is a ``Device`` must be bound to an ``AccessPolicy`` to use the operation scope, as for a system-level scope. See :ref:`system_level_scopes`.
+
 Configuration
 -------------
 

@@ -52,6 +52,28 @@ Firely Server answers requests with ``HTTP 402 Payment Required`` when no valid 
 
   It is also possible to supply a license via an environment variable. This functionality is handy when Firely Server is running within a Docker container. See :ref:`license_as_environment_variable` for details.
 
+.. _license_kinds:
+
+License kinds
+^^^^^^^^^^^^^
+
+Each license has a kind. Firely Server writes it to the log at startup, as ``Kind of license``, and shows it on its home page.
+
+.. list-table::
+   :widths: 20 80
+   :header-rows: 1
+
+   * - Kind
+     - Use it for
+   * - Evaluation
+     - Trying out Firely Server. Firely Server limits its uptime to 12 hours, and :ref:`Firely Server Ingest<tool_fsi>` limits the number of resources it loads.
+   * - Production
+     - Your production environments.
+   * - Test
+     - Your development, staging and other non-production environments. Your license agreement with Firely sets how many of them you may run, and with a professional license that is any number. Firely Server works the same as with a Production license, and the plugins in the license still determine which features are available. A Test license has an expiry date like any other license; contact Firely to renew it. Do not use a Test license in production.
+
+To get a Test license for your non-production environments, :ref:`contact<vonk-contact>` Firely.
+
 .. _configure_repository:
 
 Repository
@@ -128,7 +150,12 @@ http and https
       //"PathBase": "<subpath-to-firely-server>",
       "SendServerHeader": false, // Set to true to send the Server header (Kestrel) in responses
       //"IsHttp1AndHttp2": false, // Set to true to accept HTTP/2 next to HTTP/1.1
-      "ClientCertificateMode": "NoCertificate" // NoCertificate, AllowCertificate, RequireCertificate,
+      "ClientCertificateMode": "NoCertificate", // NoCertificate, AllowCertificate, RequireCertificate, DelayCertificate
+      //"ClientCertificateValidation": { // Relevant when HttpsPort is present.
+      //  "AllowedThumbprints": [],
+      //  "TrustedCaCertificates": [],
+      //  "RevocationMode": "NoCheck" // NoCheck, Online, Offline
+      //},
       "Limits": {
           "MaxRequestBufferSize": 2097152 // Kestrel default: 1048576.
     }
@@ -141,6 +168,8 @@ In case Firely Server is hosted behind a reverse proxy using a subpath as part o
 By default Firely Server does not send the ``Server`` header, which would reveal the web server (Kestrel) that it runs on. Set ``SendServerHeader`` to ``true`` to send it.
 
 The `ClientCertificateMode` will instruct Firely Server to request or require a TLS client certificate. See `ASP .NET Core - Client Certificates <https://learn.microsoft.com/en-us/aspnet/core/fundamentals/servers/kestrel/endpoints?#configure-client-certificates-in-appsettingsjson>`_ for more information.
+
+To check the client certificates that clients present (mutual TLS / mTLS) with ``ClientCertificateValidation``, see :ref:`configure_hosting_client_certificates`.
 
 The :code:`Limits` is mapped to 
 `KestrelServerLimits <https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.server.kestrel.core.kestrelserverlimits>`_

@@ -303,7 +303,7 @@ Known Limitations
 Da Vinci - Da Vinci Payer Data Exchange
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The `"PDex" Implementation Guide <https://hl7.org/fhir/us/davinci-pdex/STU2/>`_ supports payer-to-payer data exchange, enabling payers to retrieve information about newly enrolled members who request data from their previous health plans.
+The `"PDex" Implementation Guide <https://hl7.org/fhir/us/davinci-pdex/STU2.2/>`_ supports payer-to-payer data exchange, enabling payers to retrieve information about newly enrolled members who request data from their previous health plans.
 It also establishes a foundation for making clinical claims data—such as diagnoses, procedures, and drug codes—accessible to members via a Patient Access API.
 
 .. list-table:: Da Vinci - Da Vinci Payer Data Exchange Overview
@@ -315,13 +315,13 @@ It also establishes a foundation for making clinical claims data—such as diagn
      - Realm
      - Specification Link
 
-   * - * ✔️ v2.0.0
+   * - * ✔️ v2.2.0
   
      - * n/A
 
      - * 🇺🇸
 
-     - * `hl7.fhir.us.davinci-pdex|2.0.0 <https://registry.fhir.org/package/hl7.fhir.us.davinci-pdex|2.0.0>`_
+     - * `hl7.fhir.us.davinci-pdex|2.2.0 <https://registry.fhir.org/package/hl7.fhir.us.davinci-pdex|2.2.0>`_
 
 Known Limitations
 -----------------
@@ -329,6 +329,12 @@ Known Limitations
 * The same Limitations for ``$davinci-data-export`` as for the DaVinci ATR implementation guide apply.
 * The ``CoverageToLink`` parameter within the $member-match (single) is not supported
 * The Bulk Member Matching process is not supported
+* Firely Server includes a Provenance resource in ``$everything`` and in a Patient-level or Group-level ``$export`` only when the Patient is one of its targets.
+  A Provenance that only targets other resources, such as an Observation or an ExplanationOfBenefit, is not in the Patient compartment and is left out.
+  To have it exported, add the Patient to ``Provenance.target`` as well.
+  Firely Server does not support the `includeAssociatedData <https://hl7.org/fhir/uv/bulkdata/STU2/export.html#query-parameters>`_ parameter of the ``$export`` kick-off request, so a client cannot use it to get these Provenance resources. See the Known Limitations of :ref:`bulk_data_access_ig`.
+  In the Bulk Data Access IG, the value ``RelevantProvenanceResources`` asks the server to add every Provenance resource associated with the exported resources, including a Provenance that only targets an Observation.
+  The value ``LatestProvenanceResources`` asks for only the most recent Provenance of each exported resource.
 
 ------------
 

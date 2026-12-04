@@ -83,6 +83,50 @@ Note: you can configure a http endpoint like:
 But this is not supported when you do not use a proxy in front of the application that exposes it to the outside world over ``Https``. 
 Without a proxy, this would lead to security issues and the authorization flow not working properly.  
 
+.. _firely_auth_settings_clientcertificates:
+
+Client certificate validation
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When a reverse proxy terminates mutual TLS and connects to Firely Auth with its own client certificate, you can restrict which client certificate a Kestrel HTTPS endpoint accepts. By default, with empty lists and ``NoCheck``, Kestrel validates a client certificate against the trust store of the machine or container.
+
+.. code-block:: json
+
+  "ClientCertificateValidation": {
+    "AllowedThumbprints": [],
+    "TrustedCaCertificates": [],
+    "RevocationMode": "NoCheck"
+  },
+
+The section only applies to an endpoint under ``Kestrel:Endpoints`` that asks for a client certificate, with ``ClientCertificateMode`` set to ``RequireCertificate`` or ``AllowCertificate`` on the endpoint or under ``Kestrel:EndpointDefaults``. Use ``RequireCertificate``: with ``AllowCertificate``, a client that presents no certificate at all is still accepted, because the settings below only check a certificate that is presented.
+
+.. code-block:: json
+
+  "Kestrel": {
+    "Endpoints": {
+      "HttpsFromPem": {
+        "Url": "https://0.0.0.0:5101",
+        "ClientCertificateMode": "RequireCertificate",
+        "Certificate": {
+          "Path": "cert.pem",
+          "KeyPath": "cert-key.pem"
+        }
+      }
+    }
+  },
+
+- ``AllowedThumbprints``: the thumbprints of the accepted client certificates, SHA-1 (40 characters) or SHA-256 (64 characters), matched against the client's own certificate. Case, whitespace and colons are ignored. A matching thumbprint is not enough by itself: the certificate must also chain up to a trusted CA. Without ``TrustedCaCertificates`` that is the trust store of the machine or container. A private CA must therefore either be trusted there or be listed in ``TrustedCaCertificates``. A thumbprint alone does not establish trust for a self-signed certificate.
+- ``TrustedCaCertificates``: paths of PEM or CER files with the CA certificates a client certificate must chain up to. A relative path is relative to the content root, like the path of a Kestrel certificate. When set, only these CAs are trusted and the trust store of the machine or container is ignored. At least one must be a root (self-signed) CA certificate. List the intermediate CA certificates too, or have the client send them along with its own certificate: Firely Auth never downloads a certificate.
+- ``RevocationMode``: ``NoCheck`` (default), ``Online`` or ``Offline``. With ``Online`` or ``Offline``, a certificate whose revocation status cannot be determined is rejected, for example when a private CA publishes neither a CRL nor an OCSP responder. Setting ``RevocationMode`` without either list turns on the revocation check for certificates the operating system trusts.
+
+When both lists are set, a client certificate must satisfy both: it chains up to one of the listed CAs and has one of the listed thumbprints. A certificate whose extended key usage does not include client authentication is rejected.
+
+Firely Auth does not start when the section is used but none of the HTTPS endpoints under ``Kestrel:Endpoints`` asks for a client certificate, or when a setting is invalid: a malformed thumbprint, a missing or unreadable CA file, an unknown setting name, a list given as a single value, or an unknown ``RevocationMode``. With environment variables, give each list entry its index, for example ``FIRELY_AUTH_ClientCertificateValidation__TrustedCaCertificates__0``. An HTTPS endpoint that does not ask for a client certificate, and an HTTP endpoint, are logged as a warning at startup, because their clients are not checked. When ``Kestrel:Endpoints`` is empty, for example because the endpoints are set with ``ASPNETCORE_URLS`` or ``--urls``, Firely Auth only logs a warning and starts without checking any client certificate.
+
+While the section is used, TLS session resumption is turned off on the endpoints, so each connection does a full TLS handshake. This costs little for a reverse proxy that keeps its connections open. A client certificate that a reverse proxy forwards in a header is not supported, and IIS hosting is not covered.
+
+A rejected client certificate is logged at ``Debug``, with its thumbprint and the reason, so that unauthenticated clients cannot fill the log. To see these lines, set the level of ``Firely.Auth.Core.Infrastructure.ClientCertificateValidator`` to ``Debug`` in ``logsettings.instance.json``. Subjects of certificates and key material are never logged.
+
 .. _firely_auth_settings_proxyheaders:
 
 Proxy headers
@@ -102,6 +146,31 @@ When running Firely Auth behind a reverse proxy, you can enable the use of ``X-F
 
 If ``ReverseProxySupport`` is disabled or if the request originates form an IP Network that is not trusted, Firely Auth will use the connection information from the incoming request and ignore the ``X-Forwarded-*`` headers. 
 
+Firely Auth logs a ``Warning`` when it ignores the ``X-Forwarded-*`` headers of a request, naming the remote IP address and the setting to change. Behind a load balancer or Azure App Service, ignored headers lead to a wrong scheme or host, for example an ``http://`` redirect URI. If your reverse proxy does not run on localhost, add the address or network of your reverse proxy (not the address of a client) to ``TrustedProxyIPNetworks`` in ``appsettings.instance.json``.
+
+- With ``Enabled`` set to ``true``, the warning is logged for a request that still carries ``X-Forwarded-For``, ``X-Forwarded-Proto``, ``X-Forwarded-Host`` or ``X-Forwarded-Prefix`` because it did not come from a trusted proxy. Nothing is logged when ``TrustedProxyIPNetworks`` is empty, because every caller is then trusted.
+- With ``Enabled`` set to ``false``, the warning is logged for a request with ``X-Forwarded-Proto``, ``X-Forwarded-Host`` or ``X-Forwarded-Prefix``, and points to ``Enabled``. ``X-Forwarded-For`` alone is not reported, and nothing is reported when ``ASPNETCORE_FORWARDEDHEADERS_ENABLED`` makes ASP.NET Core apply the headers.
+- While ``TrustedProxyIPNetworks`` only trusts localhost (the default), one ``Information`` line at startup points to this setting. No action is needed if your reverse proxy runs on localhost.
+
+The warning is logged at most once per remote IP address per 10 minutes, for at most 1000 addresses per 10 minutes. Only the remote IP address is logged, no headers or other request data. The warnings have their own log category, ``Firely.Auth.Core.Middleware.UntrustedForwardedHeadersMiddleware``, so you can change their level under ``Serilog:MinimumLevel:Override`` in ``logsettings.instance.json``.
+
+.. _firely_auth_settings_requestorigin:
+
+Request origin logging
+^^^^^^^^^^^^^^^^^^^^^^
+
+To show how users arrive at the login, Firely Auth logs one ``Information`` line starting with ``Request origin:`` for each ``GET`` of the login page (``/login``), the authorize endpoint and the discovery document, with the ``Referer`` and ``User-Agent`` of the request. It also logs the scheme of each external login challenge and the user agent of each local login attempt, and whether the login is a front-page login or for which client.
+
+.. code-block:: json
+
+  "RequestOriginLogging": {
+    "LogFullReferer": false
+  },
+
+- ``LogFullReferer``: ``false`` (default) logs only the origin of the ``Referer``: scheme, host and port. ``true`` also logs the path and query of the referring page, which can carry that page's own sensitive data.
+
+This adds one log line per login page load, authorize request, discovery request and login attempt. If you use the discovery document as a health probe, that is one line per probe. To turn off the page, authorize and discovery lines, set ``Firely.Auth.Core.Middleware.RequestOriginLoggingMiddleware`` to ``Warning`` in ``logsettings.instance.json``. No passwords, tokens or client IP addresses are logged.
+
 
 
 .. _firely_auth_settings_account:
@@ -115,6 +184,7 @@ These settings control the account specific options:
 
   "Account": {
     "AuthenticationCookieExpiration": "01:30", // [ws][-]{ d | [d.]hh:mm[:ss[.ff]] }[ws] (provide days or timespan)
+    "AdminReauthenticationWindow": "00:30", // [ws][-]{ d | [d.]hh:mm[:ss[.ff]] }[ws] (provide days or timespan)
     "Password": {
       "RequireDigit": true,
       "RequiredLength": 12,
@@ -128,13 +198,20 @@ These settings control the account specific options:
     }
   },
 
-- ``AuthenticationCookieExpiration``: Specifies how long the authentication cookie is valid. You can specify just a number that specifies the days the token is valid, or you can provide a timespan.
+- ``AuthenticationCookieExpiration``: Specifies how long the authentication cookie is valid. You can specify just a number that specifies the days the token is valid, or you can provide a timespan. The expiration is sliding. The login session is stored on the server, in the ``ServerSideSessions`` table of the user store, and the cookie only holds a key to it. Logging out deletes the session, so a copy of the cookie cannot be used afterwards. Expired sessions are removed every 10 minutes.
+
+- ``AdminReauthenticationWindow``: Specifies how long after logging in an admin can make changes in the admin UI or the admin API before having to confirm their identity again. The default is ``00:30`` (30 minutes). It must be greater than zero, or Firely Auth does not start. The window counts from the login, not from the last activity, so it also applies to a session the admin keeps active. Reading data is not affected: after the window, a ``POST``, ``PUT``, ``PATCH`` or ``DELETE`` on the admin API is refused with ``401`` and the code ``reauthentication_required``. The admin UI then asks the admin to confirm their identity:
+
+  - An admin with a local account enters their password and, with two-factor authentication, an authentication or recovery code, and the admin UI then saves the change. Wrong entries count towards the account lockout.
+  - An admin who logs in through an external identity provider logs in there again. This leaves the page, so changes that were not saved are not kept: the admin copies them before continuing, and enters and saves them again after returning. Firely Auth requests this with ``prompt=login`` and ``max_age=0``, and refuses the confirmation when the identity provider returns no ``auth_time`` claim, or one from before the confirmation started. Make sure the identity provider honours these parameters and returns ``auth_time``, or its admins cannot make changes after the window.
+
+  A confirmation only counts for the browser that made it and for the current login session; it is stored in a cookie of its own, ``FA.IdentityConfirmation``, which is deleted on logout. Clients that call the management API with the ``client_credentials`` grant are not affected.
 
 - ``Password``: Here you can specify where the user passwords must comply to.
 
 - ``LockoutPeriod``: Specifies how long the user will be locked out from trying to login. You can specify just a number that specifies the days the token is valid, or you can provide a timespan.
 
-- ``MaxFailedAccessAttempts``: Specifies after how many login attempts the account will be locked out
+- ``MaxFailedAccessAttempts``: Specifies after how many login attempts the account will be locked out. Wrong passwords and two-factor codes entered while signed in, when enabling or disabling two-factor authentication or changing the password, count as failed attempts too. A correct entry resets the count. The failure that locks the account also signs the user out.
 
 .. _firely_auth_settings_email:
 
@@ -149,9 +226,12 @@ Currently SMTP and SendGrid are the supported email clients.
   "Email": {
     "Type": "Smtp",
     "FromEmailAddress": "", 
-    "EmailTemplateFolder": "./Data/EmailTemplates",
+    "EmailTemplateFolder": "./Templates/EmailTemplates",
     "ActivateAccountEmailSubject": "Firely Server account activation.",
     "ForgotPasswordEmailSubject":  "Firely Server forgot password.",
+    "SecurityNotificationEmailSubject": "Firely Auth account security change",
+    "RepresentativeInvitationEmailSubject": "Your account invitation",
+    "RepresentativeRegisteredEmailSubject": "You have been registered as a representative",
     //,"Smtp": {
     //	"Server": "",
     //	"Port": 0,
@@ -159,7 +239,17 @@ Currently SMTP and SendGrid are the supported email clients.
     //	"User": "",
     //	"Password": "",
     //	"UseSsl": true,
-    //	"SocketOptions" : null // one of: null, "None", "Auto", "SslOnConnect", "StartTls", "StartTlsWhenAvailable"
+    //	"SocketOptions" : null, // one of: null, "None", "Auto", "SslOnConnect", "StartTls", "StartTlsWhenAvailable"
+    //	"AuthenticationMode": "Password", // or "OAuth2ClientCredentials"
+    //	"OAuth2": { // only used when AuthenticationMode is "OAuth2ClientCredentials"
+    //		"TenantId": "",
+    //		"ClientId": "",
+    //		"ClientSecret": "", // set either ClientSecret or ClientCertificatePath
+    //		"ClientCertificatePath": "",
+    //		"ClientCertificatePassword": "",
+    //		"Scope": "https://outlook.office365.com/.default",
+    //		"AuthorityHost": "https://login.microsoftonline.com/"
+    //	}
     //}
     //,"SendGrid": {
     //    "ApiKey": ""
@@ -171,8 +261,86 @@ Currently SMTP and SendGrid are the supported email clients.
 - ``EmailTemplateFolder``: The path to email templates that are used. These use the liquid format (https://shopify.github.io/liquid/). You can change these templates and store them in a folder that does not get overwritten when you update Firely Auth. You should not change the name of the template files, and only the variables that are used in the original template are available to use in custom templates.
 - ``ActivateAccountEmailSubject``: The subject that will be put in account activation emails.
 - ``ForgotPasswordEmailSubject``: The subject that will be put in forgot password emails.
+- ``SecurityNotificationEmailSubject``: The subject of the email that tells a user that two-factor authentication was enabled or disabled on their account, or that their password was changed or reset. The body comes from the template ``securitynotification.liquid``. If you use your own ``EmailTemplateFolder``, it has to contain this template: without it, no notification is sent and a warning is logged. The change itself still goes through.
+- ``RepresentativeInvitationEmailSubject``: The subject of the email that invites a representative to sign in, see :ref:`firely_auth_dar_onboarding`. The default is ``Your account invitation``. The body comes from the template ``representativeinvitation.liquid``. It contains no patient information: the template only receives the person's name (``Name``), their email address (``Email``) and the sign-in link (``Link``). If you use your own ``EmailTemplateFolder``, it has to contain this template: without it, the invitation is not sent and an error is logged. Escape the values in a custom copy with ``| escape``, as the shipped template does.
+- ``RepresentativeRegisteredEmailSubject``: The subject of the email that tells an existing ``Patient`` that their account was registered as a representative, when the representative API returns that account, see :ref:`firely_auth_dar_onboarding`. The default is ``You have been registered as a representative``. The body comes from the template ``representativeregistered.liquid``. It contains no patient information: the template only receives the person's name (``Name``) and their email address (``Email``). If you use your own ``EmailTemplateFolder``, it has to contain this template: without it, this email is not sent and a warning is logged. The representative API still answers ``200 OK``.
 - ``Smtp``: Fill these settings when you use the ``Smtp`` type. If the ``Port`` has a value of ``0``, then the ``SocketOptions`` parameter is used to determine the default port to connect to. The default port used with ``SslOnConnect`` is ``465``. All other values will use a default port of ``25``. If the ``SocketOptions`` has a value of ``null`` or ``Auto``, then the ``Port`` is used to determine the default security options. If the ``Port`` has a value of ``465``, then the default options used will be ``SslOnConnect``. All other values will use ``StartTlsWhenAvailable``.
+- ``Smtp:AuthenticationMode``: how Firely Auth authenticates to the SMTP server.
+
+  - ``Password`` (the default): with ``User`` and ``Password``, when ``RequiresAuthentication`` is ``true``. Use it for SMTP servers that accept a password, and for SendGrid's SMTP relay.
+  - ``OAuth2ClientCredentials``: as the mailbox in ``User``, with an OAuth2 access token that Firely Auth gets for an Entra application registration with the client credentials grant (SASL XOAUTH2). Use it for Exchange Online, see :ref:`firely_auth_settings_email_exchange`. ``RequiresAuthentication`` and ``Password`` are ignored in this mode, and ``User`` is required.
+
+- ``Smtp:OAuth2``: the application registration, only used with ``OAuth2ClientCredentials``.
+
+  - ``TenantId``: the directory (tenant) id of the application registration. Required.
+  - ``ClientId``: the application (client) id. Required.
+  - ``ClientSecret``: a client secret of the application. Set either this or ``ClientCertificatePath``. Supply it through the environment variable ``FIRELY_AUTH_Email__Smtp__OAuth2__ClientSecret`` or a key vault, not in a settings file.
+  - ``ClientCertificatePath``: the path to a PFX file with a client certificate of the application and its private key. A relative path is relative to the content root, as for the certificate of a Kestrel endpoint.
+  - ``ClientCertificatePassword``: the password of the PFX file, if it has one.
+  - ``Scope``: the scope of the access token. The default is ``https://outlook.office365.com/.default``.
+  - ``AuthorityHost``: the Entra endpoint that issues the token. The default is ``https://login.microsoftonline.com/``.
+
+  Firely Auth does not start when a required value is missing, when both or neither of ``ClientSecret`` and ``ClientCertificatePath`` are set, or when the certificate file does not exist. It requests no token at startup, so a wrong tenant, application id or secret shows as an error in the log at the first email. It logs one ``Information`` line at startup with the SMTP server, the mailbox, the application id and the tenant. The secret, the certificate password and the token are never logged. A new secret or certificate takes effect after a restart.
 - ``SendGrid``: Fill this setting when you use the ``SendGrid`` type.
+
+.. _firely_auth_settings_email_exchange:
+
+Sending email through Exchange Online
+"""""""""""""""""""""""""""""""""""""
+
+Microsoft turns off SMTP AUTH with a password (Basic authentication) for existing Exchange Online tenants by default at the end of December 2026. Firely Auth then has to sign in to Exchange Online with OAuth2. Set it up as follows:
+
+#. In Entra ID, register an application.
+#. Under **API permissions**, add **APIs my organization uses** > **Office 365 Exchange Online** > **Application permissions** > ``SMTP.SendAsApp``, and grant admin consent.
+#. Give the application a client secret or a certificate.
+#. Register the application's service principal in Exchange Online, in Exchange Online PowerShell. Take the Object ID from **Enterprise applications**, not from **App registrations**:
+
+   .. code-block:: powershell
+
+      New-ServicePrincipal -AppId <application id> -ObjectId <object id>
+
+#. Give the service principal access to the mailbox Firely Auth sends from. Use a dedicated mailbox, such as a no-reply address:
+
+   .. code-block:: powershell
+
+      Add-MailboxPermission -Identity "no-reply@contoso.com" -User <service principal id> -AccessRights FullAccess
+
+   If ``Email:FromEmailAddress`` is another address than this mailbox, also give it the right to send as that address with ``Add-RecipientPermission``.
+#. Make sure SMTP AUTH is enabled for the mailbox. Microsoft recommends turning it off for the organization and on only for the mailboxes that need it, so it is often off. A tenant with *security defaults* has SMTP AUTH turned off.
+
+   .. code-block:: powershell
+
+      Get-CASMailbox -Identity "no-reply@contoso.com" | Format-List SmtpClientAuthenticationDisabled
+      Set-CASMailbox -Identity "no-reply@contoso.com" -SmtpClientAuthenticationDisabled $false
+
+#. Configure Firely Auth, and supply the secret through the environment variable ``FIRELY_AUTH_Email__Smtp__OAuth2__ClientSecret``:
+
+   .. code-block:: json
+
+      "Email": {
+        "Type": "Smtp",
+        "FromEmailAddress": "no-reply@contoso.com",
+        "Smtp": {
+          "Server": "smtp.office365.com",
+          "Port": 587,
+          "SocketOptions": "StartTls",
+          "User": "no-reply@contoso.com",
+          "AuthenticationMode": "OAuth2ClientCredentials",
+          "OAuth2": {
+            "TenantId": "<tenant id>",
+            "ClientId": "<application id>"
+          }
+        }
+      }
+
+   ``SocketOptions`` must be ``StartTls`` for port 587: without it, ``UseSsl`` selects TLS on connect, which fails on that port. Firely Auth never sends the token over an unencrypted connection, and reports an error instead.
+
+When an email cannot be sent, Firely Auth logs the error, and the user gets an error where the email was part of their request, such as forgot password. Errors you may see:
+
+- ``535 5.7.3 Authentication unsuccessful``: the service principal is not registered in Exchange or has another id, it has no ``FullAccess`` on the mailbox, or SMTP AUTH is off for the mailbox.
+- ``550 5.7.30``: Firely Auth still uses ``Password`` against a tenant that no longer accepts a password. Switch to ``OAuth2ClientCredentials``.
+- A ``SendAs`` permission error: ``Email:FromEmailAddress`` is another address than the mailbox, and the service principal may not send as it.
+- ``AADSTS7000215``: the client secret is wrong or has expired. ``AADSTS700027``: the certificate is not valid, for example expired.
 
 .. _firely_auth_settings_ui:
 
@@ -187,7 +355,8 @@ These settings control the white labelling options for Firely Auth:
     "LoginPageText": "Please login to Firely Auth",
     "OrganizationTitle": "Firely Auth",
     "OrganizationLogoPath": "<firely logo>",
-    "OrganizationFavIconPath": "<firely favicon>"
+    "OrganizationFavIconPath": "<firely favicon>",
+    "LocalLoginOnHomepage": "Show"
   },
 
 - ``LoginPageText``: Here you can put a text that will be displayed on the login page.
@@ -197,6 +366,18 @@ These settings control the white labelling options for Firely Auth:
 - ``OrganizationLogoPath``: Here you can point to an image file you want to use as logo in the application.
 
 - ``OrganizationFavIconPath``: Here you can point to an image file you want to use as favicon in the browser. Note that the recommended dimensions for favicons is typically 16x16 pixels. For high-resolution screens this is 32x32 pixels. Also see `favicon.io <https://favicon.io/>`_ or the `Real Favicon Generator <https://realfavicongenerator.net/>`_ for more information.
+
+- ``LocalLoginOnHomepage``: How the login page shows the email and password form when a user opens Firely Auth directly, so not from an app. Logins that an app starts are not affected: there the client settings decide, see :ref:`firely_auth_settings_clients`.
+
+  - ``Show`` (default): the form shows next to the external identity providers.
+  - ``Hint``: only the external identity providers show. A line at the bottom of the page, *Firely Auth administrator? Administrator login*, shows the form. With the app developer portal enabled, it reads *Administrator or app developer? Log in with your account*.
+  - ``Hidden``: only the external identity providers show, with no link to the form. With the app developer portal enabled, the link to create an app developer account is hidden as well: share ``/register/app-developer`` with app developers. When they request an account, Firely Auth tells them to log in at ``/login?local=true``.
+
+  With every value, ``/login?local=true`` shows the form, so administrators can bookmark that address. Without an enabled external identity provider, the form shows as with ``Show``. Firely Auth logs a ``Warning`` at startup when the value is not ``Show`` and ``ExternalIdentityProviders`` has no identity provider, and with ``Hidden`` it logs the address ``/login?local=true``.
+
+  .. note::
+
+    ``Hint`` and ``Hidden`` only change what the login page shows. They do not turn off login with email and password: it keeps working through ``/login?local=true`` and the login API. Use them when patients and other end users log in through an external identity provider and only administrators, and app developers, have a password. If patients log in with a password, keep ``Show``: otherwise they only find the form behind a link meant for administrators, or not at all.
 
 .. _firely_auth_settings_server:
 
@@ -222,7 +403,7 @@ To make Firely Server known to Firely Auth, fill in the ``FhirServer``:
 
 - ``FHIR_BASE_URL``:
 
-  - If an ``aud`` parameter is provided *in the authorize request*, it has to match this url. 
+  - If an ``aud`` parameter is provided *in the authorize request*, it has to match this url or ``Name``, compared ignoring case. Other API resources registered in Firely Auth are not accepted as the audience of a SMART login.
     E.g. in Postman you can provide this parameter by adding it to the Auth URL, like this: ``{{ids}}/connect/authorize?aud=http://localhost:4080`` 
     See the ``aud`` parameter in `SMART on FHIR authorization request`_
 
@@ -233,34 +414,47 @@ To make Firely Server known to Firely Auth, fill in the ``FhirServer``:
 Authorized representatives
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Firely Auth can be configured to allow users to login on behalf of other users for whom they are authorized representatives (e.g., caregivers). It needs to be supported by a custom plugin in Firely Server to manage and expose these relationships. See :ref:`firely_auth_dar` for more information on how to set up authorized representative relationships in Firely Server and Firely Auth.
-
-.. warning::
-
-    This is a beta feature and as such it is subject to change in future releases. Currently, this implementation is not yet working correctly together with all of Firely Auths features, mainly :ref:`firely_auth_settings_launchcontext` and :ref:`firely_auth_settings_disclaimers`. On launch context registration, the Authorized Representative feature will be skipped if launch scopes are included in the token request. For disclaimer registration, disclaimers can be accepted once for each representee, but disclaimers that were agreed to in the authorized representative flow will not be visible in the users overview of accepted disclaimers. Due to the experimental nature of this feature, it is recommended to thoroughly test its functionality in a development or staging environment before deploying it to production.
-
+Firely Auth lets a user sign in to an app on behalf of a patient they represent, such as a parent for a child. Firely Server decides who may act for whom, through two custom operations that a Firely Server plugin implements. See :ref:`firely_auth_dar` for the login, the operations and an example plugin, and for the warnings that apply to this beta feature.
 
 .. code-block:: json
 
   "AuthorizedRepresentatives": {
     "LookupOnLogin": false,
-    "LookupRequestScopes": "https://fire.ly/fhir/OperationDefinition/has-authorized-representative-relationships",
+    "RepresentativeRelationshipsScopes": "http://server.fire.ly/auth/scope/representative-relationships",
+    "CheckAuthorizedRepresentativeScopes": "http://server.fire.ly/auth/scope/check-authorized-representative system/Patient.rs",
     "CheckAuthorizedRepresentativeTimeout": 5000, // in ms
     "TitleOnLogin": "Who Are You Signing In As?",
     "TitleOwnProfileOnLogin": "Continue as Yourself",
     "TitleAuthorizedProfilesOnLogin": "Continue On Behalf Of ...",
-    "HelpMessageTitleOnFail": "Couldn't load authorized profiles",
-    "HelpMessageOnFail": "A technical error prevented loading the user profiles of all authorized users. Please try again by reloading or continue as yourself."
+    "RepresentativeTitleOnFail": "No one to act for",
+    "RepresentativeMessageOnFail": "Your account is not linked to anyone you can act for at the moment. Please contact the organization that invited you."
   },
 
-- ``LookupOnLogin``: true / false - Whether to look up authorized representatives during login. If set to false, users will not be able to retrieve an access token on behalf of other users.
-- ``LookupRequestScopes``: The scope to use when looking up authorized representatives in Firely Server. This requires a custom plugin in Firely Server to expose the relationships that utilizes this scope.
-- ``CheckAuthorizedRepresentativeTimeout``: Timeout in milliseconds for the lookup request to Firely Server.
-- ``TitleOnLogin``: Title text to display on the login page when selecting a profile to sign in as.
-- ``TitleOwnProfileOnLogin``: Text for the button to continue as oneself.
-- ``TitleAuthorizedProfilesOnLogin``: Title text to display above the list of authorized profiles.
-- ``HelpMessageTitleOnFail``: Title text for the help message displayed when the lookup of authorized profiles fails.
-- ``HelpMessageOnFail``: Help message text displayed when the lookup of authorized profiles fails.
+- ``LookupOnLogin``: true / false (default ``false``) - Whether a ``Patient`` who signs in through an external identity provider is asked, through ``$representative-relationships`` with the user's ``sub``, whom they act for. A ``Patient`` with a password always signs in as themselves. It does not affect users of the type ``Representative``: they always choose whom they act for. With ``LookupOnLogin`` on, Firely Auth logs an ``Error`` at startup when the CapabilityStatement of Firely Server lacks ``$representative-relationships`` or ``$check-authorized-representative``.
+- ``RepresentativeRelationshipsScopes``: The scopes of the token for ``$representative-relationships``.
+- ``CheckAuthorizedRepresentativeScopes``: The scopes of the token for ``$check-authorized-representative``, which Firely Auth calls when the user chooses whom to act for and at every refresh of such a token. The default also holds ``system/Patient.rs``, because Firely Server answers an operation for a backend client only when its token carries at least one ``system/`` scope; the operation itself does not need it.
+- ``CheckAuthorizedRepresentativeTimeout``: Timeout in milliseconds for each call to Firely Server.
+- ``TitleOnLogin``: Title text to display on the page where the user chooses whom to act for.
+- ``TitleOwnProfileOnLogin``: Text above the card with which a Patient continues as themselves.
+- ``TitleAuthorizedProfilesOnLogin``: Title text to display above the list of patients the user can act for.
+- ``RepresentativeTitleOnFail`` and ``RepresentativeMessageOnFail``: Title and message shown to a ``Representative`` who has nobody to act for. The app then gets ``access_denied``.
+
+The settings ``LookupRequestScopes``, ``HelpMessageTitleOnFail`` and ``HelpMessageOnFail`` of the removed Patient-account flow have no effect. While one of them is configured, Firely Auth logs one ``Warning`` at startup naming them. Remove them, see :ref:`firely_auth_dar_migration`.
+
+.. _firely_auth_settings_representativeinvitation:
+
+Representative invitation
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A representative that is created through the representative API gets an invitation email with a link that signs in at an external identity provider (see :ref:`firely_auth_dar_onboarding`). This section selects that identity provider:
+
+.. code-block:: json
+
+  "RepresentativeInvitation": {
+    "IdentityProviderScheme": ""
+  },
+
+- ``IdentityProviderScheme``: The ``Scheme`` of the entry in ``ExternalIdentityProviders`` (see :ref:`firely_auth_settings_externalidp`) that the invitation link signs in with. Leave it empty when exactly one external identity provider is configured; that one is used. With several identity providers and no value, or a value that names none of them, no invitation is sent and an error is logged. Firely Auth still starts.
 
 .. _firely_auth_settings_tokentypes:
 
@@ -289,7 +483,7 @@ Key management
       "EC": {
           //"JWK_ES256": "<JSON Web Key>", // JSON Web Key of type EC with crv P-256
           //"JWK_ES384": "<JSON Web Key>", // JSON Web Key of type EC with crv P-384
-          //"JWK_ES512": "<JSON Web Key>", // JSON Web Key of type EC with crv P-512
+          //"JWK_ES512": "<JSON Web Key>", // JSON Web Key of type EC with crv P-521
           "SupportedAlgorithms": [
               "ES256",
               "ES384",
@@ -304,13 +498,13 @@ Firely Auth can work with multiple signature keys, used to sign access and other
   Inferno tests require at least RS256 for all Single Patient tests, and for Bulk Data Export a RS384 or higher is needed.
 
   - ``JWK``: allows to provide a pre-generated JSON Web Key. If this is not provided, Firely Auth will generate a key.
-  - ``SupportedAlgorithms``: limit this list to the algorithms that you need in your setup. In the config above all available algorithms are listed.
+  - ``SupportedAlgorithms``: limit this list to the algorithms that you need in your setup. In the config above all available algorithms are listed. Unknown algorithms, and algorithms the key type cannot sign with (such as an EC algorithm listed under ``RSA``), are ignored.
   - ``KeySize``: the size of RSA key generated by Firely Auth. By default, it is set to 2048.
 
 - ``EC``: defines the EC (Elliptic Curve) algorithms that are supported. Inferno tests for Bulk Data Export require support for EC keys.
 
-  - ``JWK_ES*``: allows to provide a pre-generated JSON Web Key. If this is not provided, Firely Auth will generate a key for each of the supported algorithms.
-  - ``SupportedAlgorithms``: limit this list to the algorithms that you need in your setup. In the config above all available algorithms are listed.
+  - ``JWK_ES*``: allows to provide a pre-generated JSON Web Key. If this is not provided, Firely Auth will generate a key for each of the supported algorithms. The curve is read from the key's ``crv``, and ``alg`` is optional. The curve for ES512 is ``P-521``.
+  - ``SupportedAlgorithms``: limit this list to the algorithms that you need in your setup. In the config above all available algorithms are listed. Unknown algorithms, and algorithms the key type cannot sign with (such as an EC algorithm listed under ``RSA``), are ignored.
 
 Note that a single RSA key can be used for all supported algorithms. However, an EC key is tied to a specific algorithm, therefore you can supply a key for each of the algorithms.
 
@@ -382,7 +576,7 @@ The ``ClientRegistration`` is used to register the :term:`clients <client>` that
 
 .. note::
 
-    ``ClientRegistration`` is only used for the initial load of Firely Auth, when starting for the first time with a new database. For every further change required to the registered clients, please use the User Interface :ref:`firely_auth_settings_ui` or  the API’s that are specified in the swagger documentation which you can find at: https://localhost:5001/swagger/ (or replace localhost with the url of your Firely Auth installation). These interfaces will then allow client updates without needing to restart Firely Auth.
+    ``ClientRegistration`` is only used for the initial load of Firely Auth, when starting for the first time with a new database. The clients are imported all together or not at all: when one of them is invalid or fails to import, no client is imported, the errors are logged, and the import is tried again at the next start. For every further change required to the registered clients, please use the User Interface :ref:`firely_auth_settings_ui` or  the API’s that are specified in the swagger documentation which you can find at: https://localhost:5001/swagger/ (or replace localhost with the url of your Firely Auth installation). These interfaces will then allow client updates without needing to restart Firely Auth.
 
 .. code-block:: json
 
@@ -434,9 +628,14 @@ The ``ClientRegistration`` is used to register the :term:`clients <client>` that
 
 You register a :term:`client` in the ``AllowedClients`` array. For each client you can configure these settings:
 
-- ``ClientId``: string: unique identifier for this client. It should be known to the client as well
+- ``ClientId``: string: unique identifier for this client. It should be known to the client as well. ``Firely-Auth-Internal-FhirLookup`` (in any casing) is reserved: Firely Auth uses it for the tokens it issues to itself for its calls to Firely Server, so a client cannot have this client id. A client with this client id fails validation, in the settings as well as in the admin UI and the management API.
 - ``ClientName``: string: human readable name for the client, it is shown on the consent page
-- ``ClientType``: string: ``ClientType`` specifies the type of OAuth2 client: ``"BackendService"`` (system-only ``client_credentials``), ``"ManagementApi"`` (``client_credentials`` with ``AllowManagementApiAccess``), or ``"StandaloneApp"`` (``authorization_code``), and helps optimize UI validation during client registration by enforcing different constraints on the workflow.
+- ``ClientType``: string: ``ClientType`` specifies the type of OAuth2 client: ``"BackendService"`` (system-only ``client_credentials``), ``"ManagementApi"`` (``client_credentials`` with ``AllowManagementApiAccess``), ``"StandaloneApp"`` (``authorization_code``), ``"AdminApp"`` (an app that only users in the Admin role can log in to, such as the Firely Metrics Dashboard) or ``"CdsHooks"`` (a CDS Hooks client, see :ref:`firely_auth_settings_cdshooks`), and helps optimize UI validation during client registration by enforcing different constraints on the workflow. Only a ``ManagementApi`` client gets the management API scope in its tokens.
+- ``AdminAppScope``: string, ``AdminApp`` clients only, required: the scope the app requests, an absolute ``http`` or ``https`` URI of its own, for example ``http://server.fire.ly/metrics/scope/dashboard`` for the Firely Metrics Dashboard. The ``ClientId`` of an admin app is the audience (``aud``) of its tokens and cannot be changed afterwards. An admin app client without a valid scope is refused tokens; the admin UI marks it as *Needs update*, and Firely Auth logs a warning naming it at startup.
+- ``AdminAppIncludeRoleClaim``: true / false, ``AdminApp`` clients only: whether the app's tokens carry the user's roles. The default is ``false``.
+
+  Admin apps are registered as ``AdminApp`` clients, in the admin UI, with the admin API or here, and can log in as soon as the client is saved. An ``AdminApps`` setting is ignored; remove it from ``appsettings.instance.json`` and register each admin app as an ``AdminApp`` client.
+- ``JwtIssuer``: string, ``CdsHooks`` clients only: the ``iss`` claim of the JWTs the client presents, an absolute URI. See :ref:`firely_auth_settings_cdshooks`.
 - ``Description``: string:  human readable description of the client
 - ``Enabled``: true / false: simple switch to enable or disable a client (instead of removing it from the list)
 - ``RequireConsent``: true / false: when true, Firely Auth will show the user a page for consent to granting the requested scopes to the client, otherwise all requested and valid scopes will be granted automatically.
@@ -449,6 +648,10 @@ You register a :term:`client` in the ``AllowedClients`` array. For each client y
     Use one entry for each key in the keyset. Note that the JWK json structure is embedded in a string, so you need to escape the quotes within the JWK.
     The url option above is recommended. 
 
+  The keys fetched from a JWKS URL are stored as one secret holding the whole JWKS document, so the admin UI and the client API show one secret for a JWKS URL.
+
+  A client has one key source: either one JWKS URL, or its inline JWKs together. A second JWKS URL, the same JWKS URL twice, or a JWKS URL next to inline JWKs is refused with a validation error, in the admin UI, the client API and the ``ClientRegistration`` import. Shared secrets are not key sources and are not limited. A stored client with more than one key source keeps working and can still be saved or reduced to one key source, but cannot add another one, or change its client type until it has one. Firely Auth names such clients in one warning at startup.
+
 - ``AllowedGrantTypes``: array of either or both ``"client_credentials"`` and ``"authorization_code"``, referring to :term:`client credentials` and :term:`authorization code flow`. Use ``client credentials`` only for a :term:`confidential client`.
 - ``AllowedSmartLegacyActions``: Firely Auth can also still support SMART on FHIR v1, where the actions are ``read`` and ``write``.
 - ``AllowedSmartActions``: Actions on resources that can be granted in SMART on FHIR v2: ``c``, ``r``, ``u``, ``d`` and/or ``s``, see `SMART on FHIR V2 scopes`_
@@ -458,17 +661,17 @@ You register a :term:`client` in the ``AllowedClients`` array. For each client y
 - ``ShowFineGrainedScopes``: true / false - Whether when giving consent for the ``Condition`` or ``Observation`` resources, the UI will provide the user the option to restrict the consent to specific categories within that resource. This will only work when US Core is enabled on the Firely Server, and is only shown to Patient users. For ``Condition`` these will be: ``Encounter Diagnosis``, ``Problem List``, and ``Health Concern``, for ``Observation`` these will be: ``Clinical Test``, ``Laboratory``, ``Social History``, ``SDOH``, ``Survey``, and ``Vital Signs``.
 - ``AlwaysIncludeUserClaimsInIdToken``: true / false: When requesting both an id token and access token, should the user claims always be added to the id token instead of requiring the client to use the userinfo endpoint. Default is false
 - ``Require PKCE``: true / false - see :term:`PKCE`. true is recommended for a :term:`public client` and can offer an extra layer of security for :term:`confidential client`.
-- ``AllowOfflineAccess``: true / false - Whether app can request refresh tokens while the user is online, see `SMART on FHIR refresh tokens`_
-- ``AllowOnlineAccess``: true / false - Whether app can request refresh tokens while the user is offline, see `SMART on FHIR refresh tokens`_. A user is offline if he is logged out of Firely Auth, either manually or by expiration
+- ``AllowOfflineAccess``: true / false - Whether app can request the ``offline_access`` scope, for a refresh token that keeps working after the user has logged out, see `SMART on FHIR refresh tokens`_
+- ``AllowOnlineAccess``: true / false - Whether app can request the ``online_access`` scope, for a refresh token that only works while the user's Firely Auth session exists, see `SMART on FHIR refresh tokens`_. The token is revoked when the user logs out or the session expires (see ``AuthenticationCookieExpiration`` in :ref:`firely_auth_settings_account`). Using it does not extend the session. ``AllowOfflineAccess`` is not needed for this. When ``online_access`` and ``offline_access`` are requested together, the refresh token is not tied to the session. A user is offline if he is logged out of Firely Auth, either manually or by expiration
 - ``AllowFirelySpecialScopes``: true / false - Allow app to request scopes for Firely Server specific operations. Currently just 'http://server.fire.ly/auth/scope/erase-operation'
 - ``RequireClientSecret``: true / false - A :term:`public client` cannot hold a secret, and then this can be set to ``false``. Then the ``ClientSecrets`` section is ignored. See also the note below.
 - ``AccessTokenLifetime``: How long should an :term:`access token` be valid for a client? The value is specified as HH:mm:ss and must be greater 00:00:00. A single integer is interpreted as days. NOTE: To account for clock skew, Firely Server adds a 5 minute grace period to the token lifetime by default when validating JWTs. Reference tokens are evaluated without taking any clock skew into account. 
 - ``RefreshTokenLifetime``: If the client is allowed to use a :term:`refresh token`, how long should it be valid? The value is in days. You can also use HH:mm:ss for lower values.
 - ``AccessTokenLifetime``: Similar to the refresh token lifetime, for setting the validity of the :term:`access token`. The value is in days. You can also use HH:mm:ss for lower values.
-- ``ConsentLifetime`` : This is an optional setting which can specify a period after which the users consent will be revoked. The value is in days. You can also use HH:mm:ss for lower values.
+- ``ConsentLifetime`` : This is an optional setting which can specify a period after which the users consent will be revoked. The value is in days. You can also use HH:mm:ss for lower values. When a user who chose to remember their consent for an app later consents to more scopes, the new decision is merged into the remembered one: scopes that were not asked for keep their earlier decision, and scopes that were asked for take the latest answer. Remembering a new decision renews the lifetime of the whole remembered consent; answering "Prompt me again next time" keeps its earlier expiration.
 - ``AccessTokenType``: ``Jwt`` or ``Reference``. ``Jwt`` means that this client will get self-contained Json Web Tokens. ``Reference`` means that this client will get reference tokens, that refer to the actual token kept in memory by Firely Auth. For more background see :term:`reference token`.
 - ``EnableLegacyFhirContext``: true / false - Whether to use the new syntax of ``fhirContext`` defined in `SMART on FHIR v2.1.0 <https://hl7.org/fhir/smart-app-launch/scopes-and-launch-context.html#fhir-context>`_. Default is false, when set to true the old syntax of ``fhirContext`` defined in `SMART on FHIR v2.0.0 <https://hl7.org/fhir/smart-app-launch/STU2/scopes-and-launch-context.html#fhircontext>`_ is used.
-- ``ClientClaims``: Enable a client to add static custom claims in the client credential flow. 
+- ``ClientClaims``: Enable a client to add static custom claims in the client credential flow. The claim types ``role``, ``sub``, ``scope``, ``client_id``, ``amr``, ``idp``, ``aud``, ``iss``, ``auth_time`` and ``fineGrainedScope`` are reserved: the client API refuses them, and such stored claims are left out of access tokens, with a warning in the log. For a ``ManagementApi`` client, the reserved claim types are also left out of its tokens.
 
   - ``Name``: name of the claim
   - ``Value``: the value of the claim
@@ -477,6 +680,7 @@ You register a :term:`client` in the ``AllowedClients`` array. For each client y
 - ``AlwaysSendClientClaims``: Add the claims defined in ``ClientClaims`` regardless of the OAuth 2.0 flow used by a client (e.g. even if a authorization_code flow is used)
 - ``Require2fa``: true / false - Whether users are obliged to set up Multi Factor Authentication before they can use their account to get a token.
 - ``AllowManagementApiAccess``: Allows this client to use the :ref:`firely_auth_mgmt`
+- ``AllowRepresentativeApiAccess``: true / false, ``BackendService`` clients only: allows this client to request the scope ``http://server.fire.ly/auth/scope/representative`` for the representative API, see :ref:`firely_auth_dar_onboarding`. The default is ``false``.
 - ``EnableLocalLogin``: true / false - Enables/disables the possibility to use the builtin login mechanism. If disabled the user can only use an external identity provider to log in.
 - ``EnableExternalLogin``: true / false - Enables/disables the possibility to use external identity providers to log in with.
 - ``IdentityProviderRestrictions``: Optional, a list of ``Schemes`` of configured external identity providers which this client can use to login with. If not provided, all configured external identity providers will be available.
@@ -484,6 +688,107 @@ You register a :term:`client` in the ``AllowedClients`` array. For each client y
 .. note::
 
     Please follow the principle of least privilege to register a SMART Backend Service client, especially when the settings ``ClientClaims`` and ``ClientClaimPrefix`` are used.
+
+.. _firely_auth_settings_cdshooks:
+
+CDS Hooks clients
+^^^^^^^^^^^^^^^^^
+
+Firely Server can require the clinical systems that call its CDS Hooks services to authenticate with a JWT they sign themselves, as described in *Trusting CDS Clients* in the `CDS Hooks specification <https://cds-hooks.hl7.org/>`_. Firely Server does not validate such a JWT itself, but sends it to Firely Auth, at ``POST /connect/cdsIntrospect`` (see :ref:`firely_auth_endpoints_cdsintrospect`). So every system that calls CDS Hooks services on Firely Server must be registered in Firely Auth as a client of the type ``CdsHooks``. Only admins can register this type; it is not offered to app developers.
+
+A CDS Hooks client never requests a token from Firely Auth, so it holds no scopes, redirect URIs, login, consent or token settings. It has:
+
+- ``JwtIssuer``: the ``iss`` claim of the JWTs it presents, an absolute URI. Several clients may share an issuer, for example when a third-party identity provider signs the JWTs for them.
+- One key source in ``ClientSecrets``: one or more inline JWKs, or one JWKS URL from which Firely Auth fetches and refreshes the keys. Shared secrets are not allowed. Each key must have its own ``kid`` and be usable with ``RS384``, ``ES384``, ``RS512`` or ``ES512``: an RSA key of at least 2048 bits, or an EC key on curve P-384 or P-521. A JWK Set pasted as one inline secret is refused. To rotate an inline key, add the new key, and remove the old one once the client signs with the new key. A JWKS URL is easier when the client rotates its keys often.
+- ``AllowedGrantTypes``: only ``cds_client_assertion``, which marks the client type, and ``RequireClientSecret`` set to ``true``.
+
+A CDS Hooks client can only be registered when ``FhirServer:IntrospectionSecret`` is set (see :ref:`firely_auth_settings_server`), because Firely Server authenticates with it when it asks Firely Auth to verify a JWT. Without it, the admin UI and the client API refuse the client, and a ``ClientRegistration`` import that contains one imports no client at all.
+
+Before you register the client, ask its vendor for the ``iss`` value of its JWTs and for its JWKS URL or public JWK.
+
+Registering a CDS Hooks client in the admin UI
+""""""""""""""""""""""""""""""""""""""""""""""
+
+#. Log in to Firely Auth as an admin and open *Client Management*.
+#. Add a client, and fill in the *Client Name*, the *Client Id* and optionally a *Description*.
+#. Choose the client type *CDS Hooks*. The form then hides the settings that do not apply, and sets the grant type to ``cds_client_assertion`` and *Require Client Secret* to on.
+#. In the *Client Secret* section, add the key source:
+
+   - for a JWKS URL, add one secret of the type *JWK (JWKS url)* and enter the URL, or
+   - for inline keys, add a secret of the type *JWK* for each key and paste the public JWK as a JSON object.
+
+#. Enter the *JWT Issuer*.
+#. Save the client.
+
+Firely Auth checks the keys when you save. When a JWKS URL cannot be fetched or contains no usable key, the client is not saved and the form shows why. Changing an existing client to the type *CDS Hooks* resets the settings that do not apply to their defaults.
+
+Registering a CDS Hooks client through the client API
+"""""""""""""""""""""""""""""""""""""""""""""""""""""
+
+A management client (see :ref:`firely_auth_mgmt`) can register a CDS Hooks client with the client API:
+
+.. code-block:: HTTP
+
+  POST <base-url>/api/external/client HTTP/1.1
+  Authorization: Bearer <management API token>
+  Content-Type: application/json
+
+  {
+    "clientId": "ehr-cds-client",
+    "clientName": "EHR",
+    "description": "CDS Hooks client of the EHR",
+    "clientType": "CdsHooks",
+    "jwtIssuer": "https://ehr.example.org",
+    "enabled": true,
+    "requireClientSecret": true,
+    "allowedGrantTypes": [ "cds_client_assertion" ],
+    "clientSecrets": [
+      { "secretType": "JWK", "secretUrl": "https://ehr.example.org/.well-known/jwks.json" }
+    ]
+  }
+
+For a single key, give the JWK as a string in ``secret`` instead of ``secretUrl``. A request that breaks one of the rules above is answered with ``400 Bad Request`` and the reason.
+
+Registering a CDS Hooks client in the settings
+""""""""""""""""""""""""""""""""""""""""""""""
+
+Like any client, a CDS Hooks client can also be listed in ``ClientRegistration:AllowedClients`` (see :ref:`firely_auth_settings_clients`), which is only read when Firely Auth starts and its database holds no clients:
+
+.. code-block:: json
+
+  {
+    "ClientId": "ehr-cds-client",
+    "ClientName": "EHR",
+    "ClientType": "CdsHooks",
+    "JwtIssuer": "https://ehr.example.org",
+    "Enabled": true,
+    "RequireClientSecret": true,
+    "AllowedGrantTypes": [ "cds_client_assertion" ],
+    "ClientSecrets": [ { "SecretType": "JWK", "SecretUrl": "https://ehr.example.org/.well-known/jwks.json" } ]
+  }
+
+Settings for verifying CDS Hooks JWTs
+"""""""""""""""""""""""""""""""""""""
+
+Two configuration sections control how these JWTs and keys are handled. Set them in ``appsettings.instance.json``:
+
+.. code-block:: json
+
+  "CdsHooks": {
+    "MaxTokenLifetime": "00:05:00"
+  },
+  "Jwks": {
+    "RefreshInterval": "00:01:00",
+    "RefreshTimeout": "00:00:15"
+  },
+
+- ``CdsHooks:MaxTokenLifetime``: the longest accepted ``exp - iat`` of a CDS Hooks client JWT. A longer lifetime widens the replay window; configuring more than the recommended five minutes logs a warning at startup.
+- ``Jwks:RefreshInterval``: the minimum time between two successful refreshes of a client's keys from its JWKS URL, for any client type that uses one. After a failed fetch the next attempt follows after one eighth of this interval, doubling per consecutive failure. It is also the minimum lifetime of fetched keys: keys of a JWKS served with a shorter ``Cache-Control: max-age``, such as ``max-age=0``, are refreshed at the first use after this interval.
+- ``Jwks:RefreshTimeout``: the total time one refresh may spend fetching a client's JWKS URLs. Running out of it counts as a failed refresh.
+
+Both intervals must be positive.
+
+Firely Auth checks the signature of the JWT, that it belongs to an enabled registration, and its time claims. It does not check ``aud``, because only Firely Server knows the URL of its CDS Service, so the audience check on the Firely Server side is essential. A verified JWT costs two ``Debug`` lines in the log (``Firely.Auth.SOF`` is at ``Debug`` in the default log settings), and a rejected one logs a ``Warning`` with the reason. Raise ``Firely.Auth.SOF`` to ``Warning`` in ``logsettings.instance.json`` to drop the ``Debug`` lines. The JWT itself, its other claims and key material are never logged.
 
 .. _firely_auth_settings_resource_grouping:
 
@@ -571,7 +876,7 @@ External identity providers
 - ``IdTokenDecryptionKey``: "<JWK>" - The key for decrypting the the ID token, assessed when ``IdTokenRequiresDecryption`` is set to true.
 -	``AllowAutoProvision``: true / false - If true, Firely Auth will automatically create a user in its own database if the user logs in with an external identity provider for the first time. The user will be created with the claims that are provided by the external identity provider. Note that either the ``UserClaimsFromIdToken`` or ``FhirUserLookupClaimsMapping`` setting may be necessary to map a custom user claim from the identity provider to the required ``fhirUser`` claim. A request to Firely Server will attempt to match the user to a ``Patient`` or ``Practitioner`` resource and, if found, the respective resource ID will be used as the ``fhirUser`` claim. 
 - ``AutoProvisionFromSecurityGroup``: When ``AllowAutoProvision`` is true, this setting allows you to specify a security group that the user must be a member of in order to be automatically provisioned. If the user is not a member of this group, the user will not be automatically provisioned.
-- ``UserClaimsFromIdToken``: This setting allows you to map the claims from the token that is received from the external identity provider to the claims that are stored in the Firely Auth database. The key is the claim that is received from the external identity provider. This key can be copied as a value that is recognized by Firely Auth. For intance, Azure is able to provide ``fhirUser`` claim to the token, but will prefix this claim with ``extn.``. The CopyAs field can be used to remove this prefix, so that Firely Auth is able to recognize the ``fhirUser`` claim.
+- ``UserClaimsFromIdToken``: This setting allows you to map the claims from the token that is received from the external identity provider to the claims that are stored in the Firely Auth database. The key is the claim that is received from the external identity provider. This key can be copied as a value that is recognized by Firely Auth. For intance, Azure is able to provide ``fhirUser`` claim to the token, but will prefix this claim with ``extn.``. The CopyAs field can be used to remove this prefix, so that Firely Auth is able to recognize the ``fhirUser`` claim. Map at most one claim to ``fhirUser`` (by its ``CopyAs``, or by its ``Key`` when it has no ``CopyAs``): Firely Auth does not start when an identity provider maps more than one. The claim types ``role``, ``sub``, ``scope``, ``client_id``, ``amr``, ``idp``, ``aud``, ``iss``, ``auth_time`` and ``fineGrainedScope`` are reserved and are not copied from the identity provider.
 - ``FhirUserLookupClaimsMapping``: As an alternative for retrieving the ``fhirUser`` Claim from the ``UserClaimsFromIdToken`` setting, ``FhirUserLookupClaimsMapping`` allows you to use the claims from the ID token to search for a users respective resource in Firely Server. This can either be a Patient resource or a Practitioner recource. Firely Auth will then use the id of this resource to derive the ``fhirUser`` claim of the user upon SSO auto-provisioning. Multiple mappings can be provided. Each search parameter will be combined using a logical  AND while searching for the ``fhirUser`` resource. The ``fhirUser`` is only derived if there is an unambiguous match in Firely Server.
 - ``SearchParameterName``: The search parameter that will be used to search for the user in Firely Server. This can be any search parameter that can be used to query ``Patient`` or ``Practitioner`` resources. This search parameter will be used on a system-level search against Firely Server.
 - ``SearchParameterValueTemplate``: The template that will be used to construct the value that will be used to search for the user in Firely Server. The template can contain placeholders that will be replaced by the values of the claims from the ID token. The placeholders should be in the format ``{NumericalIndexForClaim}``. The numerical index is the index of the claim in the array of claims that are provided by the external identity provider. The index starts at 0.
@@ -584,6 +889,27 @@ AllowedOrigins
 
 By default CORS is enabled for all origins communicating over https. To adjust this, change the allowed origins in the ``AllowedOrigins`` setting.
 Wildcards can be used, for example to allow all ports: ``"https://localhost:*"``, or to allow all subdomains ``"https://*.fire.ly"``.
+
+.. _firely_auth_settings_userprofileclaims:
+
+UserProfileClaims
+^^^^^^^^^^^^^^^^^
+
+This section lists the OpenID Connect profile claims that Firely Auth builds from the user's own fields:
+
+.. code-block:: json
+
+  "UserProfileClaims": {
+    "name": true,
+    "preferred_username": false
+  },
+
+- ``name``: the user's full name. ``true`` by default.
+- ``preferred_username``: the username. ``false`` by default.
+
+When a client is granted the ``openid profile`` scopes, the userinfo endpoint (``/connect/userinfo``) returns the enabled claims. The id_token contains them only when the client has ``AlwaysIncludeUserClaimsInIdToken`` enabled. These claims are never added to the access token, and are not issued without the ``profile`` scope or when the user's field is empty. A custom user claim of the same type takes precedence and is not duplicated, and is still issued when the claim is set to ``false`` here. The ``fhirUser`` and ``role`` claims are not affected.
+
+While ``preferred_username`` is ``false``, ``name`` is not issued for a local admin whose full name is just their email address or username, as is the case for admins created through the admin setup. Give those admins a real full name to have it issued. An unsupported claim in this section stops Firely Auth at startup. Changes take effect after a restart.
 
 .. _firely_auth_settings_appdeveloperportal:
 
@@ -712,6 +1038,8 @@ Per resource type you can configure a maximum of 4 properties of that resource t
 The UI will only show resource types that are not provided by a call to the EHR launch endpoint (:ref:`firely_auth_endpoints_launchcontext`).
 When a ``launch`` or ``launch/patient``, or a ``patient/xxxx.yyy`` scope is requested, and a patient logs in, the patient context will automatically be added based on the ``fhirUser`` claim of the user. This will not happen when you log in as practitioner.
 
+A launch context, whether registered by an EHR through the :ref:`firely_auth_endpoints_launchcontext` or chosen by the user in a standalone launch, belongs to the authorization of the app it was requested for. It is kept for five minutes, is used only by that app's token, and is removed when that token is issued. A user's sign-ins to other apps are not affected by it. The token response of a refresh contains the ``patient`` of the refreshed access token, if it has one, but no ``encounter`` and an empty ``fhirContext``: that context is only returned with the token of the authorization itself.
+
 Inferno test settings
 ---------------------
 
@@ -788,7 +1116,7 @@ For Inferno you have to host it on https, with TLS 1.2 minimum. So you also need
     "Email": {
       "Type": "Smtp", // Smtp/SendGrid
       "FromEmailAddress": "", // the email address to use as sender
-      "EmailTemplateFolder": "./Data/EmailTemplates", // the path to the folder with the email templates
+      "EmailTemplateFolder": "./Templates/EmailTemplates", // the path to the folder with the email templates
       "ActivateAccountEmailSubject": "Firely Server account activation.", // the subject that will be put in account activation emails
       "ForgotPasswordEmailSubject":  "Firely Server forgot password.", // the subject that will be put in forgot password emails
       //,"Smtp": { // either provide your smtp settings or your sendgrid settings
@@ -910,11 +1238,6 @@ For Inferno you have to host it on https, with TLS 1.2 minimum. So you also need
     "Authority": "<url where Firely Auth is hosted>",
     "Audience": "<url where you host Firely Server>", 
     "RequireHttpsToProvider": true, 
-    "Protected": {
-      "InstanceLevelInteractions": "read, vread, update, patch, delete, history, conditional_delete, conditional_update, $validate, $meta, $meta-add, $meta-delete, $export, $everything, $erase",
-      "TypeLevelInteractions": "create, search, history, conditional_create, compartment_type_search, $export, $lastn, $docref",
-      "WholeSystemInteractions": "batch, transaction, history, search, compartment_system_search, $export, $exportstatus, $exportfilerequest"
-    },
     "TokenIntrospection": {
         "ClientId": "Firely Server",
         "ClientSecret": "secret"

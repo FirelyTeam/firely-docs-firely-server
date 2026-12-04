@@ -8,6 +8,440 @@ Current Firely Server release notes (v6.x)
         
         docker pull firely/server:latest
 
+.. _vonk_releasenotes_6_12_0:
+
+Release 6.12.0, November 26th, 2026
+-----------------------------------
+
+This release adds a new implementation of CDS Hooks 3.0.0, built to enable support for Da Vinci Coverage Requirements Discovery (CRD) or any other arbitrary CDS services. An EHR or other CDS Client can call decision support services hosted by Firely Server, including services you write yourself as plugins. Firely Server offered CDS Hooks before, in what is now the legacy plugin; the new implementation replaces it with a higher-level programming API that makes incoming requests easier to handle, and adds authorization of CDS Clients as the CDS Hooks specification describes. This release also lets you restrict which TLS client certificates Firely Server accepts, extends ``$expand`` and the other terminology operations, accepts an inline ``Group`` as the subject of ``Measure/$evaluate-measure``, makes indexing faster and leaner, and fixes a number of issues in batches, transactions and updates.
+
+.. attention::
+    **MongoDB 5.0 or later is required.** Firely Server checks the version of the MongoDB server at startup. See :ref:`configure_mongodb`.
+
+.. attention::
+    If you use CDS Hooks today: the CDS Hooks plugin of earlier versions keeps working under a new name, ``Vonk.Plugin.CdsHooks.Legacy``, but needs a small configuration and administration database change before you upgrade. It will be removed in the next major version, so plan your move to the new CDS Hooks support. See the "Known behavioral changes" section below and :ref:`feature_cds_hooks_upgrade`.
+
+.. attention::
+    Firely Server now uses the Firely CQL SDK 2.19.0. A ``Library`` precompiled with CQL SDK 2.16.0, 2.17.0 or 2.18.0 is rejected; recompile it with CQL SDK 2.19.0. ``Measure/$evaluate-measure`` now requires exactly one of ``subject`` and ``subjectGroup``. Some ``Library`` and ``Measure`` resources and evaluation data that were evaluated before are now rejected with HTTP 422. See the "Known behavioral changes" section below.
+
+.. attention::
+    A client that exports a ``Group`` with ``$export`` or ``$davinci-data-export`` now needs a read scope on ``Group``, such as ``system/Group.rs``. Without one, the kick-off is refused with HTTP 403. See the "Known behavioral changes" section below.
+
+.. attention::
+    If you upgrade from Firely Server 5.x with SMART on FHIR enabled, read the entry on ``EnforceAccessPolicies`` under "Known behavioral changes" below.
+
+Improvements
+^^^^^^^^^^^^
+
+#. Indexing is faster and uses less memory, especially for composite search parameters and for Bundles. Reindexing specific search parameters is cheaper.
+#. On MongoDB, Patient ``$everything`` and Bulk Data ``$export`` select their data inside the database. Patient ``$everything`` selects its result once and pages through it, instead of loading every resource of the patient for each page. See :ref:`feature_patienteverything`.
+#. ``Measure/$evaluate-measure`` retrieves the data of the next subjects while the current subject is evaluated, for up to ``MeasureEvaluateOperation:MaxPrefetchedSubjects`` subjects (default 4, maximum 16, 0 to turn it off). See :ref:`feature_measure_evaluate_configuration`.
+#. ``$cql``, ``Library/$evaluate`` and ``Measure/$evaluate-measure`` give clearer HTTP 400 and 422 answers, with the reason given by the CQL compiler. A failure on the server side is answered with HTTP 500.
+#. Data requirements are now derived for a ``Library`` that is supplied as CQL.
+#. The libraries for plugin and facade developers now ship their XML documentation, so their API documentation shows in your IDE.
+
+Features
+^^^^^^^^
+
+**CDS Hooks**
+
+#. Firely Server supports CDS Hooks 3.0.0. We implemented it to enable support for Da Vinci Coverage Requirements Discovery (CRD), the first step of electronic prior authorization, in which a health plan tells a provider during ordering whether an item or service is covered and what it requires; see :ref:`feature_cds_hooks_crd`. CDS Services are offered on their own endpoint, ``/cds-services``, next to the FHIR API. A CDS Client such as an EHR reads which services you offer from there, and calls a service when one of its hooks fires, for example when a clinician opens a patient's chart (``patient-view``) or selects or signs an order (``order-select``, ``order-sign``). The service answers with cards that the clinician sees, such as guidance or a suggested change. You choose in the settings which services and hooks are offered. This feature requires a license that includes CDS Hooks. See :ref:`feature_cds_hooks`.
+#. Firely Server now supports CDS Hooks authorization: CDS Clients can be required to authenticate, as described in the section `Trusting CDS Clients <https://cds-hooks.hl7.org/2026Jan/en/#trusting-cds-clients>`_ of the CDS Hooks specification. Firely Auth verifies their tokens. Individual services can be left open. See :ref:`feature_cds_hooks_authorization`.
+#. Requests and responses can be checked against the CDS Hooks specification, per service and hook. See :ref:`feature_cds_hooks_validation`.
+#. You can write your own CDS Services as Firely Server plugins. A service can read the FHIR data it needs from Firely Server. See "Programming API changes and plugins" below.
+#. Two example services are included: a ``patient-view`` service, and a Da Vinci Coverage Requirements Discovery (CRD) service that tells the clinician whether an order is covered and what documentation or prior authorization it needs. The examples support Firely's prior authorization demo and are not intended for production use. See :ref:`feature_cds_hooks_examples`.
+
+**Security**
+
+#. You can restrict which TLS client certificates the HTTPS listener accepts. These settings are checked at startup, and the outcome of each certificate check is logged.
+
+**Terminology**
+
+#. The terminology operations accept the ``tx-resource`` parameter.
+#. ``$expand`` supports the ``excludeNested``, ``excludeNotForUI`` and ``valueSetVersion`` parameters, and echoes ``includeDesignations`` in the expansion. See :ref:`terminology_valueset_expand`.
+#. The new setting ``Terminology:AlwaysExpandFlat`` makes every expansion by the Local Terminology Service flat, whatever ``excludeNested`` the request sends. See :ref:`feature_terminologyoptions`.
+
+**Quality measures and CQL**
+
+#. ``Measure/$evaluate-measure`` accepts the ``subjectGroup`` parameter, a ``Group`` given inline. Every member of the ``Group`` is evaluated, and the ``MeasureReport`` contains the ``Group``.
+#. The new setting ``LibraryEvaluateOperation:MaxCachedCompiledClosures`` bounds how many compiled libraries Firely Server keeps in memory.
+#. ``Measure/$evaluate-measure`` can be limited to a maximum duration with the new ``MeasureEvaluateOperation:MaxDuration`` setting. A request that takes longer is stopped and answered with HTTP 503. It is not set by default. See :ref:`feature_cql_cancellation`.
+
+**Bulk Data Export and Patient $everything**
+
+#. Patient and Group ``$export`` on MongoDB now support ``BulkDataExport:AdditionalResourcesMaxRecursionDepth``. See :ref:`feature_bulkdataexport_configuration`.
+#. The new setting ``PatientEverythingOperation:SnapshotLifetime`` sets how long the pages of a Patient ``$everything`` result on MongoDB can be read, 30 minutes by default. See :ref:`patient_everything_operation`.
+
+Fix
+^^^
+
+**FHIR RESTful API**
+
+#. An update of a deleted resource now always brings the resource back.
+#. With ``FhirCapabilities:AllowCreateOnUpdate`` set to ``false``:
+
+   - batches and transactions create resources again;
+   - the administration database is filled at startup;
+   - a ``PUT`` to the id of a deleted resource is refused.
+
+#. In a batch or transaction:
+
+   - a ``POST`` entry is authorized as a create;
+   - a ``POST`` entry that invokes an operation runs that operation;
+   - a transaction with a write entry that is answered with HTTP 404 now fails as a whole.
+
+#. A local ``#id`` reference now links to the resource contained in its own container, instead of the first resource with that id anywhere in the resource. Reindex to correct the links of resources stored earlier. See :ref:`feature_customsp_reindex`.
+#. A ``Binary`` can be created from a non-FHIR body when validation is on.
+#. An invalid ``base64Binary`` value in the ``Parameters`` of an operation is reported by validation.
+
+**Indexing and Firely Server Ingest**
+
+#. Firely Server and Firely Server Ingest now index ``resolve()`` the same way. An absolute reference whose base has a path, such as ``http://example.org/fhir/Patient/1``, is now found by a search parameter like ``Observation.patient``. If you search that way, reindex the reference search parameters. See :ref:`feature_customsp_reindex`.
+#. The ``start`` and ``end`` of a ``Period`` without a time zone, or with a time to the minute, are now indexed, so a search finds such a ``Period``. Reindex to index the ones already stored.
+#. Firely Server Ingest indexes search parameter expressions that start with ``Resource`` or ``DomainResource``, such as the per-type ``_id`` and ``_lastUpdated`` parameters of US Core 6.1.0 and 7.0.0. Data imported with an earlier version of Ingest needs a reindex of such parameters.
+
+**Bulk Data Export and Patient $everything**
+
+#. An export whose ``_since`` and ``_until`` window matches no resources completes with an empty output.
+#. On MongoDB, Patient ``$everything`` and Patient and Group ``$export`` follow the references of contained resources when tenants are in use. The resources they referenced were missing from the result.
+
+**Quality measures and CQL**
+
+#. Several fixes in compiling and evaluating CQL, among others in the order of dependencies, a ``Library`` reached twice in its dependency closure, a ``relatedArtifact`` given as a single object, ``$cql`` on coded types, and a ``Patient`` that contains another ``Patient``.
+
+**CDS Hooks and Da Vinci**
+
+#. The CRD ``order-select`` service of the legacy CDS Hooks plugin now receives the Patient and Coverage it asks for.
+#. Several fixes to the CRD example service and to ``$member-match``.
+
+Security
+^^^^^^^^
+
+#. Bulk Data Export and Patient ``$everything`` refuse a client whose read access is restricted with search parameters, as in fine-grained SMART scopes such as ``system/Patient.rs?gender=female``. See :ref:`feature_bulkdataexport`.
+#. Group-level ``$export`` and ``$davinci-data-export`` export only a ``Group`` that the client may read. The kick-off reads the ``Group`` with the client's access token and AccessPolicy: a ``Group`` that does not exist, or that the client may not read, is answered with HTTP 404, where a PDex ``Group`` was refused with HTTP 402.
+#. Bulk Data Export narrows the patients it exports to those the client may read: the members of the exported ``Group``, and the references given in ``_patient``.
+#. A Patient ``$everything`` continuation link whose page size is larger than ``BundleOptions:MaxCount`` is refused with HTTP 400. A client could change the page size in the link and read every resource of the patient in one response.
+#. ``Library/$evaluate`` and ``Measure/$evaluate-measure`` no longer echo a ``dataEndpoint`` address with its user info, query or headers in the ``MeasureReport``, the ``OperationOutcome`` or the logs, as these can hold credentials. The upgrade does not change stored ``MeasureReport`` resources: delete the ones whose contained ``Parameters`` hold a ``dataEndpoint`` with ``header`` elements.
+#. The product images now ship the .NET 10.0.15 runtime, which fixes several CVEs in ASP.NET Core and .NET.
+
+Database
+^^^^^^^^
+
+#. **MongoDB:** MongoDB 5.0 or later is required, and Firely Server checks the version at startup. See :ref:`configure_mongodb`.
+#. **MongoDB:** a TTL index ``ix_export_expires_at`` is added to the collection that holds Bulk Data exports.
+
+Known behavioral changes
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+**CDS Hooks**
+
+#. **The CDS Hooks plugin of earlier versions is renamed ``Vonk.Plugin.CdsHooks.Legacy``.** Replace ``Vonk.Plugin.CdsHooks`` with the new name in ``PipelineOptions``. With the old name, Firely Server does not start, and the log says what to use instead.
+#. **The legacy plugin needs two StructureDefinitions renamed in the administration database:** ``CDSHooksRequest`` becomes ``CDSHooksRequestOld`` and ``CDSHooksResponse`` becomes ``CDSHooksResponseOld``. Until you do, CDS Hooks requests to the legacy plugin are refused. CDS Clients notice no difference. See :ref:`feature_cds_hooks_upgrade`.
+#. **The legacy CDS Hooks plugin will be removed in the next major version.** Use this release to move to the new CDS Hooks support, and do not build new services on the legacy plugin. See :ref:`feature_cds_hooks_upgrade`.
+#. **Firely Server reserves the names of its CDS Hooks types,** such as ``CdsHooksRequest`` and ``CdsHooksCard``, in every deployment. A custom resource type or datatype with one of these names is refused. Rename such a type before upgrading. See :ref:`feature_cds_hooks_reserved_names` for the full list.
+
+**Quality measures and CQL**
+
+#. **A ``Library`` precompiled with CQL SDK 2.16.0, 2.17.0 or 2.18.0 is rejected.** Recompile it with CQL SDK 2.19.0. A ``Library`` whose own assembly was built against another major or minor version of the CQL SDK is rejected as well. See :ref:`feature_library_evaluate_compiled_assemblies`.
+#. **CQL evaluation results follow CQL SDK 2.19.0.** Quantities are now handled by Firely.Ucum.
+#. **``Measure/$evaluate-measure`` requires exactly one of ``subject`` and ``subjectGroup``.**
+#. **``Measure/$evaluate-measure`` with a ``Group`` subject and no ``reportType`` returns a summary report.**
+#. **``LibraryEvaluateOperation:RemoteDataEndpointsOnly`` also applies to ``Measure/$evaluate-measure``.** See :ref:`feature_external_data_endpoints`.
+#. **CQL is evaluated at one instant**, so every reference to the current date and time within one request yields the same value.
+#. **CQL requests stop when the client disconnects.** See :ref:`feature_cql_cancellation`.
+#. **A ``Library`` whose ELM retrieves data, but that declares no data requirements, is rejected with HTTP 422.** This concerns ELM packaged by tooling other than the Firely CQL SDK. Package such a ``Library`` with the Firely CQL SDK, add its ``dataRequirement`` elements, or supply its CQL without ELM.
+#. **More ``Library`` resources that cannot be compiled are rejected with HTTP 422, with the reason.** This includes a ``Library`` whose CQL records an error in its translation, such as an identifier that names nothing; such a ``Library`` used to be evaluated with ``null`` for the definition in error. It also includes a ``Library`` whose ``name`` or ``version`` differs from the library its CQL or ELM declares, and a ``Library`` that holds no CQL or ELM. Error codes and log levels of these rejections changed; the outcome now names the ``CouldNotCompileLibraryWithCqlErrors`` event and lists the errors in its ``diagnostics``.
+#. **Only the ``Patient`` entries of the evaluation data ``Bundle`` count as the patients of the data.** This applies to ``Library/$evaluate``, ``$cql`` with a subject, and ``Measure/$evaluate-measure``. Data whose only ``Patient`` is contained in another resource or sits in a nested ``Bundle``, and data with a ``Patient`` entry without an id, are now refused with HTTP 422. The rejections of data that belongs to the wrong patient now have the issue type ``processing`` instead of ``not-supported``, and their messages changed. Update clients and log queries that match on them.
+#. **``Measure/$evaluate-measure`` reads the measurement period with ``DateTimeRange`` of the Firely .NET SDK.** A ``dateTime`` bound of a ``Measure``'s ``effectivePeriod`` now ends at the last millisecond of its precision. An ``effectivePeriod`` with a ``dateTime`` without a time zone, one that ends before it starts, or one with only a start or only an end, is rejected with HTTP 422. A ``periodStart`` after the ``periodEnd`` is rejected with HTTP 400.
+#. **A ``dataEndpoint`` address that is not an absolute ``http`` or ``https`` URL is refused with HTTP 400.** This applies to ``Library/$evaluate`` and ``Measure/$evaluate-measure``. Such an address is logged under the new event ``DidNotSupplyAbsoluteHttpDataEndpointUrl`` instead of ``CouldNotFindRegisteredDataEndpoint``, and a refused address is logged with its scheme, host and port only. Update log queries and alerts on these events.
+
+**Bulk Data Export and Patient $everything**
+
+#. **An export without output is answered with HTTP 200 and ``"output": []``**, instead of HTTP 404.
+#. **On MongoDB, Group ``$export`` treats the exported ``Group`` the same way as on SQL Server.**
+#. **A Group-level ``$export`` or ``$davinci-data-export`` needs a read scope on ``Group``.** A client without one is refused with HTTP 403. Give export clients that export Groups a read scope on ``Group``, such as ``system/Group.rs``. A read scope on ``Group`` with search parameters, such as ``system/Group.rs?_id=...``, is accepted: the client can export the Groups it selects, and the ``Group`` output holds only the requested ``Group``. See :ref:`feature_bulkdataexport`.
+#. **On MongoDB, the pages of a Patient ``$everything`` result are one snapshot of the first request.** A resource created after the first request is not returned, and one updated or deleted after it is returned in the version it had then. After ``PatientEverythingOperation:SnapshotLifetime`` (30 minutes by default) a ``next`` link returns HTTP 410. A ``next`` link is followed only with an access token with the same subject, ``patient``, ``fhirUser`` and scopes as the first request, and returns HTTP 403 otherwise. See :ref:`feature_patienteverything`.
+
+**Search and validation**
+
+#. **A ``dateTime`` without a time zone is indexed at the local offset of the server**, taking daylight saving time into account. If your server runs in a time zone with daylight saving time and accepts such values, reindex to correct the ones already stored. See :ref:`feature_customsp_reindex`.
+#. **Date search arguments are read with ``DateTimeRange`` of the Firely .NET SDK.** A value with a time zone offset or in ``Z``, such as ``2026-01-01T00:00:00Z``, now covers the whole of its second, and a fraction of a second covers the digits written. This also applies to ``_since``, to ``$lastn`` and to the membership periods of a ``Group`` in Bulk Data Export.
+#. **Firely Server now evaluates ``|`` in a search parameter expression as ``combine()``, as Firely Server Ingest already did.** Equal values in different positions, such as the same code in several ``Observation.component`` elements, are all indexed, and references without a resource type (``urn:uuid:``, ``#id``) now match ``where(resolve() is X)``. Some searches can find more resources than before.
+#. **Validating a ``QuestionnaireResponse`` against its ``Questionnaire`` rejects more responses.**
+#. **A few edge cases in JSON parsing, and values followed by a line break, are now invalid.**
+
+**Terminology**
+
+#. **``$expand`` counts nested codes towards ``Terminology:MaxExpansionSize``.** An expansion that was just within the limit can now exceed it. See :ref:`feature_terminologyoptions`.
+#. **Conformance archives (CAR files) in storage format 3.1 are supported.**
+
+**Licensing and SMART on FHIR**
+
+#. **``EnforceAccessPolicies`` and the license.** Enforcing access policies requires a license that includes the access-policy feature. If ``SmartAuthorizationOptions:EnforceAccessPolicies`` is left out of your configuration, as in many deployments upgraded from Firely Server 5.x, and your license does not include that feature, Firely Server logs a warning at startup and does not enforce access policies. Set ``EnforceAccessPolicies`` to ``false`` to remove the warning. If it is explicitly set to ``true``, Firely Server does not start without that license. See :ref:`feature_accesscontrol_permissions`.
+#. **A Test license is stated to be for non-production environments only.**
+
+**Other**
+
+#. **The branch that serves patient data is now always the branch on the root path, wherever it is listed.** That is the branch with ``"Path": "/"`` in ``PipelineOptions:Branches``. Without a branch on ``/``, it is the first branch that serves neither the administration API nor ``/cds-services``. It used to be the first branch that did not serve the administration API, so in a deployment with several such branches, and ``/`` not listed first, the startup checks now run against a different branch. This matters only for a deployment with more than one FHIR REST branch.
+
+Programming API changes and plugins
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+#. A plugin can offer a CDS Service of its own: describe it with ``ICdsDiscoveryContributor`` and handle its calls with ``app.OnCdsService(...)``, in the same way as a FHIR operation. See :ref:`vonk_reference_api_cds_hooks`.
+#. The new CDS Hooks API works at a higher level than the legacy plugin, which makes an incoming request easier to handle. A service of the legacy plugin read and built its payloads as ``ISourceNode`` trees. A CDS Service now works with custom resources that Firely Server provides, based on the CDS Hooks 3.0.0 model: typed classes such as ``CdsHooksRequest``, ``CdsHooksResponse`` and ``CdsHooksCard`` in ``Vonk.Core.CdsHooks``, with prefetched FHIR resources available as POCOs. See :ref:`vonk_reference_api_cds_hooks_model`.
+#. A CDS Service reads FHIR data from Firely Server through ``IFhirRestPipeline``. These requests are not limited by SMART on FHIR scopes or an AccessPolicy, so grant each one only the access it needs. See :ref:`vonk_reference_api_cds_hooks_fhiraccess`.
+#. ``IApplicationBuilder.OnCdsHooksRequest`` of the legacy plugin is now ``[Obsolete]`` and will be removed in the next major version. Use ``OnCdsService`` instead.
+#. ``VonkPeriod`` and ``FhirDateTimePrecision`` in ``Vonk.Core`` are now marked ``[Obsolete]``. Use ``DateTimeRange`` of the Firely .NET SDK instead.
+#. A ``Library`` resolved through ``IConformanceCache`` or ``IModelConformanceResolver`` is returned as it is stored, without ``+dll`` and ``+csharp`` attachments or derived data requirements. To evaluate a ``Library``, call ``Library/$evaluate``, which compiles it.
+#. Configuration classes are now also discovered in ``Firely.Server.*.dll`` assemblies. Check that your ``PipelineOptions`` ``Include`` and ``Exclude`` entries still select the plugins you intend.
+#. The libraries for plugin and facade developers now ship their XML documentation.
+#. Firely Server was updated to use the Firely .NET SDK v6.9.0, the Firely validator 3.7.0 and the enterprise validator 3.3.0. For those implementing custom plugins or facades, we recommend updating these to use the same SDK version when upgrading to this version of Firely Server.
+#. The CQL engine was upgraded from the Firely CQL SDK (``Hl7.Cql``) 2.17.0 to 2.19.0. If you build plugins against ``Hl7.Cql``, recompile them against the same version.
+#. Other updated dependencies: Firely.Car 3.3.1, Firely.Licensing 2.4.0 and Firely.Ucum 0.2.1. The product images run on .NET 10.0.15.
+
+.. _vonk_releasenotes_6_11_0:
+
+Release 6.11.0, October 22nd, 2026
+----------------------------------
+
+This release completes stratification support in ``Measure/$evaluate-measure``, adds a guided settings setup to the demo UI, speeds up Patient ``$everything`` and Bulk Data Export on SQL Server, aligns the settings of Firely Server Ingest with Firely Server, makes NDJSON ingestion faster, and completes the ``$snapshot`` operation.
+
+.. attention::
+    The SQL Server data database is upgraded to schema v30, SQLite indexes are rebuilt on startup, and MongoDB databases must be reindexed. See the "Database" section below.
+
+.. attention::
+    Firely Server now uses the Firely CQL SDK 2.17.0, which changes some CQL evaluation results, and a stored ``Library`` whose ``+dll`` was generated by a CQL SDK older than 2.16.0 no longer evaluates. ``Measure/$evaluate-measure`` rejects a number of ``Measure`` definitions that were previously accepted and counts some populations differently. Several CQL messages, log categories and OpenTelemetry activity sources changed. Please review the "Known behavioral changes" section below before upgrading.
+
+Improvements
+^^^^^^^^^^^^
+
+#. Patient ``$everything`` and Patient/Group Bulk Data ``$export`` on SQL Server are faster and scale better for large requests.
+#. ``Measure/$evaluate-measure`` assembles its reports faster, in particular stratified ``subject-list`` reports.
+#. FSI: NDJSON and JSON files are imported faster and with lower memory use.
+#. Firely Server and Firely Server Ingest now release memory they no longer need after peak load, instead of keeping it reserved for the lifetime of the process. This affected 6.9.0 and later.
+#. The default configuration check now reports appsettings and logsettings separately in the startup log, comparing the effective configuration including instance files and environment variables. A customization in one no longer affects the other, or the guided setup steps that belong to it.
+#. The startup configuration log now shows the ``path`` of File sinks and every entry of non-secret array settings such as ``AllowedOrigins``, instead of a placeholder.
+
+Features
+^^^^^^^^
+
+**Quality measures and CQL**
+
+#. ``Measure/$evaluate-measure`` now supports criteria-based stratifiers (``Measure.group.stratifier.criteria``), reported as a ``"true"`` and a ``"false"`` stratum that together add up to the group total. They were previously rejected with HTTP 501. See :ref:`feature_measure_evaluate_stratifiers`.
+#. Value-based and criteria-based stratifiers now work on groups with a non-boolean population basis, such as the episode-based HEDIS measures (for example AAB). Each basis unit, such as an encounter or episode date, is assigned to its own stratum, and per-stratum counts and ``measureScore`` are computed over those basis units. A value-based stratifier component names a CQL function that takes one basis unit. Such a function can also be used on a boolean-basis group, as in the HEDIS measure CRE; it is then invoked once per subject with a ``null`` argument, and a warning is logged.
+#. Stratifiers are now supported on ``ratio``-scored groups.
+#. The ``cqfm-appliesTo`` and ``cqm-appliesTo`` extensions on ``Measure.group.stratifier`` restrict which populations the strata of a stratifier report.
+#. The population basis ``string`` is now supported in proportion, ratio and stratified groups, as used by the NCQA HEDIS measures ``HPC-Reporting``, ``AHU-Reporting``, ``DBME-Reporting`` and ``FMAE-Reporting``. See :ref:`feature_measure_evaluate_populationbasis`.
+
+**Other**
+
+#. ``$snapshot`` can now be invoked on a stored StructureDefinition (``[base]/StructureDefinition/[id]/$snapshot``), and supports the ``url`` and ``definition`` parameters at type level. See :ref:`feature_snapshot`.
+#. The demo UI now offers a guided setup for configuring Firely Server. It covers the main and administration databases, core operations, system-health operations, document operations, data-retrieval and export operations, and logging. It generates ``appsettings.instance.json`` and ``logsettings.instance.json`` files, and optionally a ``firely-server.env`` file for sensitive values, containing only the settings that differ from the defaults. An "Advanced Features" step points to the documentation of features that need manual configuration, such as Digital Quality Measures and SMART authorization. The Logging step is only shown while the server still uses the default log settings. See :ref:`getting_started_guided_setup`.
+#. FSI now uses the same settings hierarchy as Firely Server: ``appsettings.default.json``, ``appsettings.{environment}.json`` and their ``logsettings`` counterparts, and ``FSI_`` and ``FSILOG_`` environment variables. ``--settings`` and command-line arguments still take the highest precedence. See :ref:`tool_fsi`.
+#. Settings values can now contain ``{TempFolder}``, which is replaced with the temporary directory of the operating system.
+
+Fix
+^^^
+
+**Quality measures and CQL**
+
+#. A number of conditions that failed with HTTP 500 are now answered with a proper ``OperationOutcome``:
+
+   - ``Library/$evaluate``: inconsistent repeated input parameters, a parameter with both a ``value`` and ``part`` elements, or with neither (HTTP 400); an unusable ``depends-on`` (HTTP 400 or 404); a CQL ``include`` that no ``depends-on`` provides, typically ``FHIRHelpers`` (HTTP 422); and a failing remote data endpoint (HTTP 400 for a missing or disallowed endpoint, HTTP 500 naming the endpoint otherwise).
+   - ``$cql``: an expression that is not valid CQL (HTTP 400), and a parameter value it cannot convert, such as a ``Ratio`` or ``Reference`` (HTTP 501).
+   - ``Measure/$evaluate-measure``: a subject ``Group`` without ``actual`` or ``type`` (HTTP 422).
+   - ``Library/$evaluate`` and ``Measure/$evaluate-measure``: a ``Library`` whose compiled assembly cannot be read, was generated by an unsupported CQL code generator or does not load (HTTP 422). See :ref:`feature_library_evaluate_compiled_assemblies`.
+   - All CQL operations: a ``url`` canonical that resolves to a resource of another type (HTTP 404).
+
+#. ``$cql`` now accepts ``Period`` and ``Range`` input parameters and parameter names containing a space, and evaluates a ``Quantity`` parameter as a CQL quantity.
+#. ``Library/$evaluate`` now binds repeated tuple parameters whose parts are given in a different order, resolves ``depends-on`` canonicals that do not contain ``Library``, uses the evaluated ``Library`` itself when its dependencies refer back to it, and applies input parameter cardinalities correctly.
+#. ``Measure/$evaluate-measure`` and ``Measure/$data-requirements`` now accept a year-only or year-month measurement period, such as ``periodStart=2024&periodEnd=2024``. Parsing no longer depends on the server culture.
+#. ``Measure/$evaluate-measure`` fixes:
+
+   - In proportion, ratio and stratified groups, a resource without an id, such as one constructed in CQL, is now rejected with HTTP 422 instead of allowing several such resources to be counted as one item.
+   - A population result of a complex type, such as a ``Quantity``, was counted as 0 in a cohort-scored group; a null result was rejected with HTTP 422 in stratified, proportion and ratio groups.
+   - A population with several ``measure-population`` codings is no longer rejected as a duplicate population type.
+   - An empty ``group.stratifier`` element that violated FHIR invariant ele-1 is no longer reported.
+   - An unexpected error in one group while another group of the same subject failed is now logged and reported with HTTP 500.
+
+#. ``Measure/$data-requirements`` now answers a ``Measure`` whose ``library`` has no value with HTTP 422, as ``Measure/$evaluate-measure`` does, and the ``Library`` returned by both ``$data-requirements`` operations now carries the required ``status``.
+#. Translating CQL concurrently no longer fails or hangs.
+
+**Other**
+
+#. MongoDB composite searches now only match component values from the same occurrence of a repeating element. Existing resources must be reindexed, see the "Database" section.
+#. ``$everything`` and patient Bulk Data ``$export`` on SQL Server no longer follow references from contained resources whose container is excluded by ``_type``, and ``$everything`` with tenant filtering no longer returns duplicate resources.
+#. An invalid ``instant`` or ``integer64`` value in a request body, such as a ``meta.lastUpdated`` without a time zone, now results in HTTP 400 instead of HTTP 500.
+#. Create and update no longer reject a resource as circular when it references the same contained resource more than once.
+#. ``$erase`` on an earlier version of a ``Group`` after ``$purge`` no longer deletes the current version of that ``Group``.
+#. The CapabilityStatement now refers to the official OperationDefinition of ``$snapshot``.
+#. FSI: an NDJSON line that cannot be parsed, is not valid UTF-8 or is too long to read is reported with its line number, and the import continues. Previously such a line could stop the run or exhaust memory.
+#. FSI: a resource with an invalid ``meta.lastUpdated`` is reported as an error for that resource instead of failing the import pipeline.
+
+Security
+^^^^^^^^
+
+#. The product images now ship the .NET 10.0.13 runtime, fixing CVE-2026-88092 and CVE-2026-70188 (HTTP request smuggling, CRITICAL) and ten HIGH or MEDIUM CVEs. ``System.Security.Cryptography.Pkcs`` and ``System.Security.Cryptography.Xml`` were updated to 10.0.13, fixing GHSA-846f-f764-76mx, GHSA-r955-8q5j-3h83, GHSA-7hqp-7c5m-4vq6, GHSA-c399-9853-6jmj (HIGH) and GHSA-2fmv-rv2c-59x7 (MODERATE).
+#. With SMART on FHIR enabled, instance-level ``$validate`` now requires permission to read the resource, and a resource the client may not see is answered with the same bare HTTP 404 as one that does not exist, so its existence is no longer revealed.
+#. A resource with a very long chain of references between its contained resources no longer crashes the server.
+#. The anonymous guided setup endpoints serve the default configuration files as shipped, never what an operator wrote into ``appsettings.default.json`` or ``logsettings.default.json``, such as log sink credentials.
+
+Database
+^^^^^^^^
+
+#. **SQL Server:** the data database schema is upgraded to v30, which is required for the faster ``$everything`` and ``$export``. The migration is applied automatically upon startup when ``SqlDbOptions:AutoUpdateDatabase`` is enabled; otherwise, apply the required migration scripts manually before starting Firely Server. The script ``FS_SchemaUpgrade_Data_v29_v30.sql`` is provided for upgrading from v29 to v30. Firely Server Ingest applies this upgrade as well. The administration database schema is unchanged.
+#. **SQLite:** the ``tkn_name_code`` and ``uri_name_hash`` indexes are replaced by ``tkn_name_code_entry`` and ``uri_name_hash_entry``, which keeps conformance resolution fast with SQLite 3.53. The migration runs on startup when ``AutoUpdateDatabase`` is enabled; on a large data database this delays startup and temporarily needs extra disk space.
+#. **MongoDB:** existing resources must be reindexed to get correct composite search results. Run `POST http(s)://<firely-server-endpoint>/administration/$reindex-all` after upgrading. Note that on large databases this may be a heavy and long running operation that will block all other requests until finished, so please schedule this operation with care. See :ref:`feature_customsp_reindex`.
+
+Known behavioral changes
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+**Quality measures and CQL**
+
+#. **The Firely CQL SDK 2.17.0 changes some evaluation results**, as it follows the CQL specification more closely; see the CQL SDK release notes for `2.16.0 <https://github.com/FirelyTeam/firely-cql-sdk/releases/tag/v2.16.0>`_ and `2.17.0 <https://github.com/FirelyTeam/firely-cql-sdk/releases/tag/v2.17.0>`_. In particular, ``in`` and ``during`` now return ``null`` for a date-only value on the first or last day of the Measurement Period; use ``during day of "Measurement Period"`` to compare by day.
+#. **A stored ``Library`` whose ``+dll`` was generated by a CQL SDK older than 2.16.0 no longer evaluates.** It is rejected with HTTP 422 naming the ``Library``. Regenerate it with CQL SDK 2.16.0 or later, or remove its ``+dll`` and ``+csharp`` attachments so that Firely Server compiles it from its ELM. A ``Library`` packaged with CQL SDK 2.17.0 requires this release or later.
+#. **``Measure/$evaluate-measure`` counts each distinct basis unit once** in populations counted from their own criteria: the initial population of proportion and ratio groups, all populations of cohort groups, and all populations with ``rawPopulationCounts=true``. For example, an Encounter returned twice now counts as 1. Counts of affected measures can be lower than before. See :ref:`feature_measure_evaluate_counts`.
+#. **``Measure/$evaluate-measure`` rejects more ``Measure`` definitions with HTTP 422** (see :ref:`feature_measure_evaluate_validation`):
+
+   - A group or population without an id, or with a duplicate id within its parent. Groups were rejected with HTTP 412; populations were silently left out of the report or reported twice.
+   - A ``populationBasis`` that is not a FHIR type name (compared case-sensitively), that is not supported for the group's scoring, or that is declared with ``valueDataRequirement``.
+   - A population whose results are not of its declared basis, or that returns a list of Booleans.
+   - A stratified group whose populations do not share one population basis, and a ratio group whose numerator and denominator use different bases.
+   - A stratified group whose population results cannot be told apart, such as ``dateTime`` values; such groups were counted while those values were left out of every stratum.
+   - A criteria-based stratifier whose criteria returns a stratum value instead of basis units.
+
+   Malformed population-basis declarations, declared/result type mismatches, and inconsistent bases in proportion or ratio groups use issue type ``invalid``. The unsupported ``valueDataRequirement`` form, unsupported basis types or scoring combinations, and mixed bases in stratified cohort or unscored groups still use ``not-supported``.
+#. **CQL messages were reworded.** Clients and log queries that match on message text need updating. The operation name is no longer quoted (``$evaluate-measure`` instead of ``'$evaluate-measure'``), a missing value reads ``'(null)'`` instead of ``''`` in the ``OperationOutcome``, and log lines of rejections now read the same as the ``OperationOutcome``.
+#. **CQL log categories and OpenTelemetry activity sources were renamed.** If you filter CQL logs by category, or traces by source through ``OpenTelemetryOptions:VonkSourcesInclude`` or ``VonkSourcesExclude``, review these filters. See :ref:`feature_opentelemetry_cql`.
+
+**Other**
+
+#. **``$snapshot`` returns HTTP 400 when snapshot generation reports an error**, instead of HTTP 200. Warnings are now returned in a ``Parameters`` resource next to the StructureDefinition. A StructureDefinition body together with a ``url`` in the query is rejected with HTTP 422, and a ``PUT`` is no longer handled as a snapshot request.
+#. **Patient/Group ``$export`` on SQL Server now applies its filters and recursion depth to resources referenced from contained resources**, as ``$everything`` and MongoDB already did. Exports can contain fewer resources than before.
+#. **FSI reports input that is not valid UTF-8** instead of importing it with replacement characters. NDJSON files in UTF-16 or UTF-32 are no longer supported, as JSON must be encoded in UTF-8.
+#. **With ``Validation:Level`` set to ``Off`` and permissive parsing, an invalid ``instant`` value is no longer rejected.** It is stored as sent, or, for ``meta.lastUpdated``, replaced with the current time. With ``Validation:Level`` ``Core`` or ``Full``, or ``Validation:Parsing`` ``Strict``, it is still rejected.
+#. **FHIRPath conversion functions** such as ``toString()`` now return empty for an item they cannot convert, such as a complex type, instead of throwing an exception.
+
+Programming API changes and plugins
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+#. Firely Server was updated to use the Firely .NET SDK v6.8.0, the Firely validator 3.4.0 and the enterprise validator 3.2.0. For those implementing custom plugins or facades, we recommend updating these to use the same SDK version when upgrading to this version of Firely Server.
+#. The CQL engine was upgraded from the Firely CQL SDK (``Hl7.Cql``) 2.15.0 to 2.17.0. If you build plugins against ``Hl7.Cql``, recompile them against the same version.
+#. ``ResultPageExtensions.PagingLinks(this ResultPage, IVonkContext)`` is now marked ``[Obsolete]`` and will be removed in the next major version of Firely Server. Read the paging links from ``Bundle.SelfLink``, ``FirstLink``, ``PreviousLink``, ``NextLink`` and ``LastLink`` instead.
+
+.. _vonk_releasenotes_6_10_0:
+
+Release 6.10.0, 24th of September 2026
+--------------------------------------
+
+This release is centred on the CQL and quality measure operations: ``Measure/$evaluate-measure`` gains ratio scoring, value-based stratifiers and group-level scoring overrides, population-level evaluations are substantially faster and no longer risk aborting the server process, and invalid ``Measure`` definitions are now rejected up front instead of failing halfway through. The documentation of these operations has been extended accordingly — see :ref:`feature_qualitymeasures`. This release also fixes a number of issues outside CQL, most notably in ``$purge``, ``Patient/$everything`` paging, ``_include`` links, custom authorization and the administration database.
+
+.. attention::
+    This release contains several corrections to CQL evaluation that can change ``Library/$evaluate`` and ``Measure/$evaluate-measure`` results — and therefore measure population membership — as well as changes to the shape of their output and to the accepted ``subject`` parameter. ``Measure/$evaluate-measure`` also rejects a number of ``Measure`` definitions that were previously accepted, and ``$member-match`` is no longer reachable outside FHIR R4. The configuration class of the ``Measure/$evaluate-measure`` plugin was renamed, so a ``PipelineOptions`` entry that names the old class prevents Firely Server from starting outside the Development environment. Please review the "Known behavioral changes" and "Programming API changes and plugins" sections below before upgrading.
+
+Improvements
+^^^^^^^^^^^^
+
+**Quality measures and CQL**
+
+#. ``Measure/$evaluate-measure`` is substantially faster for population-level reports. The measure's ``Library`` resource, its dependency closure, the ``ValueSet`` expansions, the compiled assemblies and the metadata derived from them are now resolved once per operation instead of once per subject × group; each subject's data bundle is indexed once instead of once per group; CQL define results are memoized within a single evaluation; and value set membership is decided from an already-resolved expansion instead of calling the terminology service again. This also considerably reduces terminology load.
+#. ``Library/$evaluate`` and ``Measure/$evaluate-measure`` now fetch each subject's patient compartment in a single unpaged query instead of in pages of 20 resources. On SQL Server every page re-executed the full compartment computation, so subjects with a large compartment cost many times more database work than necessary.
+#. Within each subject, the groups of a measure are now evaluated in parallel, bounded by the new ``MeasureEvaluateOperation:MaxDegreeOfParallelism`` setting (default ``2``). The resulting ``MeasureReport`` is identical in content and ordering to sequential evaluation. See :ref:`feature_measure_evaluate_configuration`.
+#. Resolving the dependency closure of a CQL library is considerably cheaper: each distinct dependency — such as ``FHIRHelpers``, which nearly every library depends on — is resolved once instead of once per reference to it. This reduces the fixed per-call cost of ``Library/$evaluate`` as well as of ``Measure/$evaluate-measure``.
+#. ``Library/$evaluate`` and ``$cql`` now log a ``CouldNotMapAnyListElement`` warning when a list result held elements but none of them could be mapped to the response. The client still receives an empty list; the warning records the parameter name and the number of dropped elements, so that the missing result can be traced. See :ref:`feature_cql_result_mapping`.
+
+**Firely Server Ingest**
+
+#. FSI: NDJSON ingestion now parses resources in parallel, improving import throughput on multi-core machines. Reading and numbering the lines stays strictly sequential, so journaling and import order are unaffected. Tune it with the new ``workflow:parseParallel`` (``--parsePar``, default ``-1`` = unbounded) and ``workflow:parseBufferSize`` (``--parseBuffer``, default ``50``) settings. See :ref:`tool_fsi` for more information.
+#. FSI: all ``workflow:*Parallel`` and ``workflow:*BufferSize`` settings are now validated at startup, instead of surfacing as a runtime error once the import pipeline is built. The per-category timing statistics reported at the end of an import run are now measured with tick precision, so the fast per-resource steps (``Read``, ``Parse``, ``Index``) are no longer under-reported as 0ms.
+#. Reduced allocations when parsing FHIR JSON during Firely Server Ingest and during MongoDB search-index updates. No behavioral change.
+
+Features
+^^^^^^^^
+
+**Quality measures and CQL**
+
+#. ``Measure/$evaluate-measure`` now supports ``ratio`` scoring. Ratio measures are no longer rejected as an unsupported scoring type: their populations are evaluated and reported as population counts, and a ``measureScore`` is calculated. See :ref:`feature_measure_evaluate_scoring`.
+#. ``Measure/$evaluate-measure`` supports a group-level scoring override, so a single ``Measure`` can mix scoring types across its groups: a ``cqfm-scoring`` (US realm) or ``cqm-scoring`` (UV realm) extension on a ``Measure.group`` overrides ``Measure.scoring`` for that group. See :ref:`feature_measure_evaluate_scoring_override`.
+#. ``Measure/$evaluate-measure`` now supports value-based (component) stratifiers on boolean-basis groups, reported with ``stratum.component[]`` code/value pairs, per-stratum population counts and scores, and ``subjectResults`` ``List`` resources in ``subject-list`` reports. Criteria-based stratifiers remain unimplemented. See :ref:`feature_measure_evaluate_stratifiers`.
+#. ``Measure/$evaluate-measure`` accepts a new optional boolean parameter ``rawPopulationCounts``, which reports each population count from its own criteria expression rather than from the label-based composition prescribed by the Quality Measure IG. This supports NCQA certification. See :ref:`feature_measure_evaluate_counts`.
+#. Population basis validation now also accepts the UV-realm ``cqm-populationBasis`` extension alongside the existing US-realm ``cqfm-populationBasis``. See :ref:`feature_measure_evaluate_populationbasis`.
+#. The ``$cql`` operation now supports the ``data`` and ``useServerData`` parameters, forwarding them to the underlying CQL library evaluation. See :ref:`feature_cql_operation`.
+#. ``Measure/$evaluate-measure`` and ``Library/$evaluate`` now emit detailed OpenTelemetry tracing spans throughout the CQL evaluation workflow — library and ``ValueSet`` resolution, CQL compilation, data retrieval and validation, per-subject and per-group evaluation, expression execution and ``MeasureReport`` building — giving operators visibility into where time is spent. Spans are emitted on ``Vonk.Plugin.Cql.*`` activity sources and honor the existing ``OpenTelemetryOptions`` configuration. See :ref:`feature_opentelemetry` for more information.
+
+**Other**
+
+#. A SMART on FHIR client's token can now be restricted to only the DaVinci ATR export workflow, through a claim in the new reserved, must-understand claim namespace ``http://server.fire.ly/auth/claims/critical/``. Such a token may only call ``$davinci-data-export``, ``$exportstatus`` and ``$exportfilerequest``; any other interaction is rejected with ``403 Forbidden``, following the same ``RequireAuthorization: Never`` exemption as all other authorization checks. A claim in this namespace that no loaded, licensed plugin can handle is also rejected with ``403 Forbidden``, rather than being silently ignored. See :ref:`feature_davinci_data_export` for more information.
+
+Fix
+^^^
+
+**Quality measures and CQL**
+
+#. Parallel CQL evaluation no longer exhausts the operating system's memory mappings. Every ``Library/$evaluate`` — including each per-subject, per-group evaluation of a ``Measure/$evaluate-measure`` run — loaded the compiled assemblies of its CQL library and its dependencies into a load context of its own, so they were JIT-compiled again for every evaluation and those load contexts accumulated faster than the runtime reclaimed them. On Linux this could reach the kernel's limit on memory mappings (``vm.max_map_count``) and abort the server process. A compiled library and its dependencies are now loaded once and reused, bounded by the new ``LibraryEvaluateOperation:MaxCachedCompiledLibraries`` setting. See :ref:`feature_library_evaluate_compiled_library_cache`.
+#. ``Library/$evaluate`` with a remote data endpoint no longer evaluates on a truncated patient compartment. When the data was retrieved from a remote FHIR server (``useServerData=false`` with a ``dataEndpoint``), only the first page of the searchset Bundle returned by the remote ``Patient/$everything`` was used, so a compartment larger than the remote's page size silently reached the evaluation truncated. All pages are now followed and merged. See :ref:`feature_external_data_endpoints`.
+#. ``Measure/$evaluate-measure`` population counts now follow the label-based membership algorithm of the FHIR Quality Measure IG, instead of reporting the raw result of each population expression. Use the new ``rawPopulationCounts`` parameter if you need the previous, per-expression counts. See :ref:`feature_measure_evaluate_counts`.
+#. A ``Library/$evaluate`` expression returning a CQL ``Concept`` or a FHIR ``CodeableConcept`` value was silently omitted from the response, and is now included as a ``CodeableConcept`` parameter. This also makes such expressions usable as component stratifier expressions, where the dropped value previously reported every subject as data-absent.
+#. ``Measure/$evaluate-measure`` now counts value-typed results for non-patient-based populations. Population expressions returning boolean, decimal, date or integer values rather than resources were silently counted as 0, so population counts and ``measureScore`` for such measures were wrong.
+#. Parallel ``Measure/$evaluate-measure`` group evaluations no longer share one dependency-injection request scope. Concurrent groups that triggered simultaneous ``ValueSet`` resolution could previously fail with HTTP 500, because request-scoped services that are not thread-safe — notably the EF Core ``DbContext`` behind administration-database lookups — were shared.
+#. ``Measure/$evaluate-measure`` no longer fails with a false "duplicate measurement period" error when CQL input parameters are supplied for a measure with multiple groups or subjects. The caller-supplied ``parameters`` resource was mutated during evaluation of the first group; it is now copied per evaluation, and a genuinely duplicated ``Measurement Period`` is rejected once, up front.
+#. A ``Group`` that lists the same patient more than once no longer double-counts that patient in ``Measure/$evaluate-measure``, and a member entry that does not identify a resource by type and id is now rejected with an ``OperationOutcome`` instead of failing with HTTP 500. See :ref:`feature_cql_subject`.
+#. The CQL ``Median`` aggregate now returns the true middle of its input: for a list with an even number of elements the values that are averaged are the actual middle pair, and the midpoint is computed with widened arithmetic so it no longer overflows or loses precision. The ``GeometricMean`` aggregate now handles nulls as the specification requires, yielding the geometric mean of the non-null elements instead of an unusable result. Results that use either aggregate can change to the correct value.
+#. A CQL ``Time`` returned by ``Library/$evaluate`` or ``Measure/$evaluate-measure`` no longer carries a timezone, which is not valid for the FHIR ``time`` datatype and could be rejected by a strict client or downstream validator. The ``cqf-cqlType`` extension now reports the CQL type using the model names CQL uses. See :ref:`feature_cql_result_mapping`.
+#. ``Library/$evaluate`` no longer crashes when a repeating input parameter converts to a reference-typed CQL value such as ``string`` or ``CqlCode``, nor when a tuple input parameter has a number of parts that is a multiple of seven — tuples of 7, 14, 21, … parts were rejected with an internal error instead of being bound and evaluated. It also reports clearer errors for invalid parameter cardinalities: a ``max`` lower than ``min`` now has its own message instead of reusing the "invalid 'min' cardinality" text, and a parameter declaring a ``min`` but no ``max`` is reported with HTTP 422 instead of failing with an HTTP 500 that named nothing.
+#. The CQL operations now report several conditions that previously surfaced as an HTTP 500 with HTTP 422 and an ``OperationOutcome``: a ``Library`` that does not carry the ``url``, ``name`` and ``version`` identifying it to the CQL engine (a missing ``name`` previously gave an HTTP 400 reporting a FHIR invariant), a request that evaluates a Patient-context library without a ``subject`` parameter, and a population whose criteria names a CQL define containing an apostrophe — a legal CQL quoted identifier such as ``"Patient's initial population"`` previously produced an unhandled error before any evaluation ran.
+#. ``Library/$evaluate`` and ``Measure/$evaluate-measure`` now always return a proper ``OperationOutcome`` when an evaluation fails. A failure outside of a CQL expression previously caused a secondary exception while it was being logged, so the client received a bare HTTP 500 and the log recorded the wrong exception; and a compiled library set that could not be fully loaded returned an empty body with no error status.
+#. ``Measure/$data-requirements`` now returns HTTP 422 with an ``OperationOutcome`` for a ``Measure`` without a logic library, instead of failing with HTTP 500. A ``Measure`` referencing multiple libraries is now also rejected with a clear error, matching ``$evaluate-measure``, instead of silently using only the first library.
+#. ``$cql`` and ``Measure/$data-requirements`` now propagate a 404 from the operation they delegate to. An unresolvable ``Library`` or ``Library`` dependency was treated as success, making ``$cql`` fail with an internal server error and ``Measure/$data-requirements`` return HTTP 200 with an empty body.
+#. A ``Patient`` that does not exist is now reported as not found by the CQL operations, with issue code ``not-found``, and ``Measure/$evaluate-measure`` reports this without evaluating a single group. A library declaring a Patient context whose data requirements omit the ``Patient`` type can now be evaluated over server-resolved data; such an evaluation previously always failed. See :ref:`feature_cql_subject`.
+#. The four CQL operations (``Library/$evaluate``, ``Measure/$evaluate-measure``, ``Library/$data-requirements``, ``Measure/$data-requirements``) now share one implementation for resolving their target resource by id or canonical, aligning previously drifted error messages and logging. HTTP status codes are unchanged, except that an empty ``url=``/``target=`` is now rejected with HTTP 400 in all four operations instead of falling through to a canonical lookup returning 404 in three of them.
+#. ``Measure/$evaluate-measure`` now rejects an unusable ``Measure.library`` reference before it fetches any subject data, reporting an unresolvable canonical as HTTP 404 itself rather than after retrieving a subject's complete compartment. A canonical resolving to a resource of another type is now reported as HTTP 422, where the evaluation previously proceeded with population basis validation silently skipped.
+
+**Other**
+
+#. ``$purge`` now erases the patient's entire compartment instead of only the first 20 resources. The compartment was requested with the default page size, so a patient with a larger compartment kept every resource beyond that first page.
+#. ``Patient/$everything`` no longer returns a ``next`` link that restarts pagination from the first page. When the number of matching resources was an exact multiple of ``_count``, the final page was completely full, and the operation emitted an offset-based ``next`` link instead of the keyset cursor the preceding pages used — so a client walking the ``next`` links never reached the end. The final page now omits the ``next`` link.
+#. ``entry.fullUrl`` for ``_include``/``_revinclude`` entries in a search bundle no longer contains a ``/_history/{versionId}`` segment. The included resource's fullUrl was built from its versioned key, producing a version-specific URL that violates FHIR's ``bdl-8`` invariant. Matched entries were unaffected.
+#. A ``StructureDefinition`` is no longer returned without a snapshot when the conformance cache changes while that snapshot is being generated. The resolver read an instance from the cache and kept returning it, but snapshot generation resolves the canonical again — so if the cache was emptied, the entry evicted, or another thread cached its own instance, the snapshot was generated on that other instance and the caller got one without a snapshot. Validation against such a profile then failed or silently checked nothing. The resolver now returns the instance the snapshot was generated on.
+#. Reading the supported resource types from a large administration database no longer times out. On SQL Server or SQLite with many conformance resources, the query building the resource type to canonical mapping from the ``StructureDefinition``s could exceed the 30 second command timeout, failing the model build — at startup, and on every create/update/delete on the administration endpoint, since those trigger a rebuild. The mapping is now read through indexed token predicates instead of matching against unindexable value columns. Two defects in the same mapping are fixed along with it: a ``StructureDefinition`` that mentions ``Resource``, ``MetadataResource`` or ``CanonicalResource`` anywhere other than in its ``baseDefinition`` is no longer treated as defining a resource type, and when two ``StructureDefinition``s define the same resource type the error now names both canonicals. On SQLite, the STU3 ``base`` match is now case-insensitive as well, matching the collation SQL Server already evaluated it under.
+#. SQL Server string ``:contains`` filters for short values now scope the ``ShortString``/``LongString`` ``LIKE`` predicates under one grouped condition, preventing unintended broad matches caused by SQL operator precedence.
+#. ``$questionnaire-package`` no longer sets ``Bundle.timestamp`` when the request targets STU3, where that element does not exist. On bundles built through the new ``BundleBuilder`` — search, history, ``$lastn``, ``$docref``, ``Patient/$everything`` and ``$questionnaire-package`` responses — ``meta.lastUpdated`` and ``Bundle.timestamp`` now come from a single clock read, so they no longer diverge by the time it takes to assemble the entries. Batch and transaction response bundles are unchanged.
+
+Security
+^^^^^^^^
+
+#. The product images now ship the .NET 10.0.11 runtime instead of 10.0.10, picking up the fixes for CVE-2026-62901 (denial of service, HIGH), CVE-2026-62909 (uncaught exception) and CVE-2026-62899 (HTTP request smuggling). This covers the Firely Server image, the Firely Server Ingest image and the store microservice image.
+#. The credentials of CQL data endpoints are no longer written to the startup configuration log. Since Firely Server 6.7.0, the ``ClientSecret`` of each ``LibraryEvaluateOperation:DataEndpoint`` entry was logged in cleartext, because the whole ``DataEndpoint`` section was treated as non-sensitive. ``ClientId``, ``TokenEndpoint``, ``Audience`` and ``Scopes`` are now redacted as well; ``Endpoint``, ``MediaType`` and ``RemoteDataEndpointAuthentication`` are still logged. ``LibraryEvaluateOperation:ForwardedHeaders``, which holds only the names of the forwarded request headers and not their values, is now logged instead of being redacted. If you configured a ``ClientSecret`` for a data endpoint and have shared or retained startup logs of an earlier version, we recommend rotating that client secret. See :ref:`feature_external_data_endpoints`.
+
+Known behavioral changes
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+**Quality measures and CQL**
+
+#. **Several points of CQL semantics were corrected**, which can change ``Library/$evaluate`` and ``Measure/$evaluate-measure`` results, and therefore measure population membership. Comparing quantities of different dimensions now yields ``null`` instead of comparing canonicalized numbers (``1 'cm' = 0.01 'g'`` is no longer ``true``), while arithmetic across compatible units now succeeds where it previously failed; equivalence (``~``) between dates, date-times or times of differing precision now yields ``false``; and a resolved value set is interpreted under closed-world semantics, so a code absent from the expansion yields ``false`` rather than an unknown result. See :ref:`feature_cql_semantics`.
+#. **CQL evaluation output changed shape in several places.** An interval of ``Integer``, ``Decimal`` or ``Long`` serialized into a FHIR ``Range`` now reports an open bound as its closed equivalent and carries a ``quantity-precision`` extension on every bound; a UTC instant is written with the ``Z`` designator instead of a ``+00:00`` offset; a ``Time`` no longer carries a timezone; and the ``cqf-cqlType`` extension reports CQL model names such as ``FHIR.Encounter`` and ``List<System.Integer>``. Clients that compare these values exactly must be updated. See :ref:`feature_cql_result_mapping`.
+#. **The ``subject`` parameter of ``$cql``, ``Library/$evaluate`` and ``Measure/$evaluate-measure`` must be a relative ``ResourceType/id`` reference**, for example ``subject=Patient/pat1``. Absolute URLs, versioned references and bare ids were previously accepted and silently normalized, and are now rejected with an ``OperationOutcome``. See :ref:`feature_cql_subject`.
+#. **``Measure/$evaluate-measure`` validates a ``Measure`` much more strictly, before any CQL is evaluated.** Definitions that previously failed with an unhandled HTTP 500, were silently mis-evaluated, or had populations quietly dropped from the report are now rejected up front with an actionable ``OperationOutcome``. See :ref:`feature_measure_evaluate_validation` for the full set of conditions and the status code each is reported with.
+#. **A patient compartment bundle that Firely Server resolved itself is no longer re-validated**, which also removes a full search-parameter indexing pass per subject. As a result, a compartment bundle containing a resource shared with another patient — for example an ``Appointment`` with several patient participants — is no longer rejected as inconsistent. Caller-supplied ``data`` bundles, bundles from a remote data endpoint and every ``Library/$evaluate`` request are still validated as before.
+
+**Other**
+
+#. **``$member-match`` is no longer reachable outside FHIR R4.** The operation implements the Da Vinci HRex IG, which is published for R4 only, and was already advertised in the CapabilityStatement of R4 endpoints alone. It was nevertheless registered on every information model, so on an STU3 or R5 endpoint a client that guessed the URL got a response from an operation it could not discover — and on R5 the privacy-sensitivity check read ``Consent.policy``, an element R5 replaced, so the check silently passed. It is now registered for R4 only, matching where it is advertised.
+
+Programming API changes and plugins
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+**Quality measures and CQL**
+
+#. The CQL engine was upgraded from ``Hl7.Cql`` 2.9.2 to 2.15.0. Most of the CQL behavioral changes listed above originate there. If you build plugins against ``Hl7.Cql``, recompile them against the same version.
+#. The plugin configuration order of ``Measure/$data-requirements`` changed from ``5390`` to ``5395``, resolving a collision with the ``$cql`` operation that made their relative registration order non-deterministic. Note the new value if you reference plugin order values in custom pipeline configuration.
+#. The configuration class of the ``Measure/$evaluate-measure`` plugin was renamed from ``Vonk.Plugin.Cql.Operations.Measure.Evaluate.EvaluateMeasureOperationConfiguration`` to ``Vonk.Plugin.Cql.Operations.Measure.Evaluate.MeasureEvaluateOperationConfiguration`` (see :ref:`vonk_plugins_cql_measure_evaluate`). Every ``PipelineOptions`` ``Include`` and ``Exclude`` entry must match a loaded configuration class, so an entry naming the old class makes Firely Server fail to start with a configuration error; in the Development environment the error is only logged and the entry has no effect. Replace the old class name with the new one in such entries. Entries that name only a namespace, such as ``Vonk.Plugin.Cql`` or ``Vonk.Plugin.Cql.Operations.Measure.Evaluate``, are unaffected, and the ``MeasureEvaluateOperation`` appsettings section keeps its name. The public ``EvaluateMeasureOptions`` and ``EvaluateMeasureOperationCapabilityStatementContributor`` classes in the same namespace were renamed likewise, to ``MeasureEvaluateOptions`` and ``MeasureEvaluateOperationCapabilityStatementContributor``; update and recompile plugins that reference them.
+
+**Other**
+
+#. The ``ITypedElement``- and ``ISourceNode``-based ``FhirPatch`` overloads are now marked ``[Obsolete]`` and will be removed in the next major version of Firely Server. Use ``FhirPatch(PocoNode, PocoNode, ModelInspector)`` instead, converting both inputs with ``ToPocoNode(ModelInspector)`` first, so the patch is applied to the FHIR POCO directly instead of through a lazily evaluated ``ITypedElement`` wrapper chain.
+#. Added ``Vonk.Core.Common.BundleBuilder``, a POCO-based helper for building ``Bundle`` resources. ``BundleBuilder.Create``, ``AddEntry``, ``AddSearchEntries``, ``WithTotal`` and ``ToSearchsetBundle`` build a ``Hl7.Fhir.Model.Bundle`` directly, replacing the ``ISourceNode``-based ``GenericBundle``/``SearchBundle``/``HistoryBundle`` deprecated in 6.9.0.
+
 .. _vonk_releasenotes_6_9_1:
 
 Release 6.9.1, July 28th, 2026
@@ -25,7 +459,7 @@ Features
 #. Added the ``SmartAuthorizationOptions:AllowHistory`` setting (default ``false``). When enabled, ``_history`` requests, ``vread``, and version-level custom operations are no longer rejected under SMART authorization; access is evaluated against the *current* version of the resource, since historical versions are not separately indexed. The default behavior is unchanged — history access remains forbidden under SMART authorization unless this setting is enabled — and the server log now mentions the setting by name whenever such a request is rejected.
 #. When ``AllowHistory`` is enabled, access to historical versions of a **deleted** resource is restricted to callers whose authorization covers the resource type as a whole (e.g. a scope like ``user/*.read``); callers who are only authorized for specific resource instances cannot retrieve historical content of a resource they never had a claim to, since a deleted resource's current version is a tombstone with no compartment or scope information to check against. Requesting the deleted version itself still correctly reports HTTP 410 Gone. Paging parameters (``_count``, ``_since``, ``_sort``, ``_skip``, ``_total``) are fully honored on authorized ``_history`` requests; a single request returns at most ``BundleOptions:MaxCount`` resources, with a warning logged if more would match.
 #. FSI: added a ``--sourceFilter`` option for the filesystem source, to only import files whose name matches a given wildcard pattern (e.g. ``*.ndjson`` or ``patients_??.ndjson``) from the source directory and its subdirectories. When not set, all files are imported as before. The pattern must be a file name pattern (no directory separators), and is validated at startup.
-#. Validation: Introduced the setting ``Validation:FixInvalidPrimitiveTypes`` (default ``true``). When enabled, invalid primitive types are fixed to the correct type where possible. When disabled, invalid primitive types are always returned as an error. This setting was introduced to prevent breaking existing workflows that rely on permissive parsing of invalid primitive types, but as it can increase load on the server, it is recommended to set it to ``false`` in order to avoid unnecessary overhead when processing large amounts of data. See :ref:`_feature_fix_invalid_primitive_types` for more information.
+#. Validation: Introduced the setting ``Validation:FixInvalidPrimitiveTypes`` (default ``true``). When enabled, invalid primitive types are fixed to the correct type where possible. When disabled, invalid primitive types are always returned as an error. This setting was introduced to prevent breaking existing workflows that rely on permissive parsing of invalid primitive types, but as it can increase load on the server, it is recommended to set it to ``false`` in order to avoid unnecessary overhead when processing large amounts of data. See :ref:`feature_fix_invalid_primitive_types` for more information.
 
 Fixed
 ^^^^^
@@ -130,7 +564,7 @@ Features
 #. Implemented configurable authentication mode for ``Library/$evaluate``, plus a clear OperationOutcome error and log message when ``useServerData=true`` is requested while ``RemoteDataEndpointsOnly`` is enabled. See :ref:`feature_external_data_endpoints` for more information.
 #. Implemented ``MediaType`` configuration for ``Library/$evaluate``. See :ref:`feature_external_data_endpoints` for more information.
 #. ``Measure/$evaluate-measure``: ``population`` is now accepted as ``reportType`` alongside ``summary``, restoring compatibility with older FHIR versions that used population. The response is a valid ``MeasureReport`` with ``type=summary`` and population counts.
-#. FSI: Implemented SQL Server as an import source. Adds ``--srcType Sql`` with ``--srcSqlConnectionString`` and ``--srcSqlRunningMode`` CLI flags. See :ref:`tool_fsi` for more information.
+#. FSI: Implemented SQL Server as an import source. Adds ``--sourceType Sql`` with ``--srcSqlConnectionString`` and ``--srcSqlRunningMode`` CLI flags. See :ref:`tool_fsi` for more information.
 #. Firely server now supports routing read traffic to a separate SQL Server read replica, leaving the primary database free to handle writes. See :ref:`sql_read_replica` for more information.
 
 Fixed

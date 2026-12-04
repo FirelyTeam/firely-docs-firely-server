@@ -63,7 +63,7 @@ In the example below we have enabled all three levels: Patient, Group and System
           "Vonk.Fhir.R3",
           "Vonk.Fhir.R4",
           //"Vonk.Fhir.R5",
-          "Vonk.Repository.Sql.SqlVonkConfiguration",
+          "Vonk.Repository.Sql.Raw.KSearchConfiguration",
           "Vonk.Repository.Sqlite.SqliteVonkConfiguration",
           "Vonk.Repository.MongoDb.MongoDbVonkConfiguration",
           "Vonk.Subscriptions",
@@ -73,7 +73,7 @@ In the example below we have enabled all three levels: Patient, Group and System
           "Vonk.Plugin.ConvertOperation.ConvertOperationConfiguration",
           "Vonk.Plugin.BinaryWrapper",
           "Vonk.Plugin.Audit",
-          "Vonk.Plugins.TerminologyIntegration",          
+          "Vonk.Plugins.Terminology",
           "Vonk.Plugin.BulkDataExport.SystemBulkDataExportConfiguration",
           "Vonk.Plugin.BulkDataExport.GroupBulkDataExportConfiguration",
           "Vonk.Plugin.BulkDataExport.PatientBulkDataExportConfiguration",
@@ -120,9 +120,9 @@ BDE introduces several new parts to the appsettings:
 
   "TaskFileManagement": {
       "StorageService": {
-          "StorageType": "LocalFile", // LocalFile / AzureBlob / AzureFile
+          "StorageType": "LocalFile", // LocalFile / AzureBlob / AzureFiles
           "StoragePath": "./taskfiles",
-          "ContainerName": "firelyserver" // For AzureBlob / AzureFile only
+          "ContainerName": "firelyserver" // For AzureBlob / AzureFiles only
       }
   },
   "AzureServices": {
@@ -159,7 +159,7 @@ With ``CleanupCheckInterval`` you can configure how often the cleanup process ch
 
 .. note::
 
-  Currently, if MongoDB is used as a repository, the only supported value for ``AdditionalResourcesMaxRecursionDepth`` is 1.
+  If MongoDB is used as a repository, ``AdditionalResourcesMaxRecursionDepth`` can be at most 10. Firely Server refuses to start with a higher value configured.
 
 Exporting a large number of resources from a SQL Server database can cause a timeout exception. You can adjust the timeout period in ``BulkDataExportTimeout``. There is no timeout limitation when exporting data from MongoDB.
 
@@ -314,7 +314,7 @@ There are six possible status options:
 * If a task is Queued or Active, GET $exportstatus will return the status in the X-Progress header
 * If a task is Complete, GET $exportstatus will return the results with a **$exportfilerequest** url per exported .ndjson file. This url can be used to retrieve the files per resourcetype. If there were any problems with parts of the export, an url for the generated OperationOutcome resources can be found in the error section of the result.
 * If a task is Failed, GET $exportstatus will return HTTP Statuscode 500 with an OperationOutcome.
-* If a task is on status CancellationRequested or Cancelled, GET $exportstatus will return HTTP Statuscode 410 (Gone).
+* If a task is on status CancellationRequested or Cancelled, GET $exportstatus will return HTTP Statuscode 404 (Not Found) with an OperationOutcome stating that the request was cancelled. HTTP Statuscode 410 (Gone) is only returned for a task that is purged according to the ``FileRetentionPeriod``.
 
 .. START-BDE-COMPLETE-BODY
 
@@ -375,6 +375,9 @@ will result in a ``403 Forbidden`` http error code, as it is not allowed to retr
 
 .. warning::
   BDE currently only works in combination with SMART v1, the extended functionality that is offered by SMART v2 is not supported. This means that even though you could use v2 like scopes such as ``system/*.rs``, extended scopes including search modifiers and filters will not work.
+
+.. warning::
+  ``$export`` (system, Patient and Group level) refuses the export kick-off with ``501 Not Implemented`` when a system-level read scope for one of the exported resource types is restricted with search parameters (for example ``system/Patient.rs?gender=female``), whether that restriction comes from the access token itself or from the client's AccessPolicy. Grant export clients system-level read scopes without search parameters for the exported types.
 
 .. _feature_bulkdataexport_facade:
 

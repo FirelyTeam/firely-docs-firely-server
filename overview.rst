@@ -14,6 +14,7 @@ Exploring Firely Server
 Firely Server is a turn-key FHIR Server that you can :ref:`set up within minutes<vonk_getting_started>`. 
 You can try out Firely server for free, either using the sandbox environment at https://server.fire.ly or by obtaining an evaluation license after `signing up <https://fire.ly/firely-server-trial/>`_.
 The sandbox environment is mostly intended for testing and educational purposes, you can explore the sandbox using our Swagger-based `web UI <_static/swagger>`_. The evaluation license allows you to explore all the functionality of Firely Server during a trial period of 30 days. After this period, it is possible to renew your license by contacting us at server@fire.ly.
+With an evaluation license, Firely Server also limits its uptime to 12 hours: after 12 hours, it answers every request with ``HTTP 402 Payment Required``. Restart Firely Server to continue your evaluation.
 
 If you are interested in Firely Server for commercial use within your organization, we provide professional licensing in different tiers: 
 
@@ -28,6 +29,8 @@ If you are interested in Firely Server for commercial use within your organizati
    * - Firely Prior Authorization (US-only)
 
 For more information and pricing you can also visit the `product site <https://fire.ly/products/firely-server/>`_.
+
+A professional license agreement also allows you to run Firely Server in any number of non-production environments, such as development and staging. Firely provides a Test license for those environments. See :ref:`license_kinds`.
 
 Quick navigation
 ----------------

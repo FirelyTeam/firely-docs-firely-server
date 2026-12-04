@@ -2,7 +2,7 @@
   "openapi": "3.0.1",
   "info": {
     "title": "Firely Server - MedicationKnowledge",
-    "version": "6.5.0-alpha-build-20251104.9+afe282bc662495b255c95a751e060d2030d5aded"
+    "version": "6.12.0-build-20261125.26+fe193a835a6309a2653d1e6e3e98ec3baaaddb58"
   },
   "servers": [
     {
@@ -1877,7 +1877,7 @@
       "code": {
         "name": "code",
         "in": "query",
-        "description": "The code for the report, as opposed to codes for the atomic results, which are the names on the observation resource referred to from the result\\<br /\\>\n\\<em\\>NOTE\\</em\\>: This US Core SearchParameter definition extends the usage context of\n\\<a href=\"http://hl7.org/fhir/R4/extension-capabilitystatement-expectation.html\"\\>capabilitystatement-expectation\\</a\\>\n extension to formally express implementer conformance expectations for these elements:\\<br /\\>\n - multipleAnd\\<br /\\>\n - multipleOr\\<br /\\>\n - comparator\\<br /\\>\n - modifier\\<br /\\>\n - chain\\<br /\\>",
+        "description": "Multiple Resources: \r\n\r\n* [AllergyIntolerance](allergyintolerance.html): Code that identifies the allergy or intolerance\r\n* [Condition](condition.html): Code for the condition\r\n* [DeviceRequest](devicerequest.html): Code for what is being requested/ordered\r\n* [DiagnosticReport](diagnosticreport.html): The code for the report, as opposed to codes for the atomic results, which are the names on the observation resource referred to from the result\r\n* [FamilyMemberHistory](familymemberhistory.html): A search by a condition code\r\n* [List](list.html): What the purpose of this list is\r\n* [Medication](medication.html): Returns medications for a specific code\r\n* [MedicationAdministration](medicationadministration.html): Return administrations of this medication code\r\n* [MedicationDispense](medicationdispense.html): Returns dispenses of this medicine code\r\n* [MedicationRequest](medicationrequest.html): Return prescriptions of this medication code\r\n* [MedicationStatement](medicationstatement.html): Return statements of this medication code\r\n* [Observation](observation.html): The code of the observation type\r\n* [Procedure](procedure.html): A code to identify a  procedure\r\n* [ServiceRequest](servicerequest.html): What is being requested/ordered\r\n",
         "style": "form",
         "schema": {
           "type": "string"
@@ -1894,7 +1894,8 @@
       "ingredient": {
         "name": "ingredient",
         "in": "query",
-        "description": "Medication(s) or substance(s) contained in the medication",
+        "description": "Returns medications for this ingredient reference",
+        "style": "form",
         "schema": {
           "type": "string"
         }
@@ -1902,7 +1903,8 @@
       "ingredient-code": {
         "name": "ingredient-code",
         "in": "query",
-        "description": "Medication(s) or substance(s) contained in the medication",
+        "description": "Returns medications for this ingredient code",
+        "style": "form",
         "schema": {
           "type": "string"
         }
@@ -1910,7 +1912,7 @@
       "manufacturer": {
         "name": "manufacturer",
         "in": "query",
-        "description": "Vaccine Manufacturer",
+        "description": "Returns medications made or sold for this manufacturer",
         "style": "form",
         "schema": {
           "type": "string"
@@ -1959,7 +1961,7 @@
       "status": {
         "name": "status",
         "in": "query",
-        "description": "The current status of the evidence variable",
+        "description": "preliminary | final | amended | entered-in-error",
         "style": "form",
         "schema": {
           "type": "string"

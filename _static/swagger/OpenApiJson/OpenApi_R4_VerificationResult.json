@@ -2,7 +2,7 @@
   "openapi": "3.0.1",
   "info": {
     "title": "Firely Server - VerificationResult",
-    "version": "6.5.0-alpha-build-20251104.9+afe282bc662495b255c95a751e060d2030d5aded"
+    "version": "6.12.0-build-20261125.26+fe193a835a6309a2653d1e6e3e98ec3baaaddb58"
   },
   "servers": [
     {
@@ -1705,7 +1705,7 @@
       "target": {
         "name": "target",
         "in": "query",
-        "description": "The target value set which provides context for the mappings",
+        "description": "Particular delivery destination within the destination",
         "style": "form",
         "schema": {
           "type": "string"

@@ -90,10 +90,6 @@ If Firely Server runs behind a reverse proxy, it is the proxy that has to suppor
 Requiring client certificates (mutual TLS / mTLS)
 -------------------------------------------------
 
-.. note::
-
-   Available from Firely Server 6.12.0.
-
 With mutual TLS (mTLS), the client also proves its identity with a client certificate during the TLS handshake. Use it when only known clients, or a reverse proxy that terminates mutual TLS, may reach Firely Server. It applies to the ``HttpsPort`` described above. Every setting in this section requires a restart of Firely Server.
 
 Two settings control it:
@@ -196,23 +192,13 @@ HttpPort
 Environment variables
 ^^^^^^^^^^^^^^^^^^^^^
 
-You can set these keys with environment variables. The prefix is ``VONK_``, a nested key uses ``__``, and a list item uses ``__<index>``. Write each list item with its index. Firely Server does not start when a list is given without the index.
-
-.. code-block:: text
-
-    VONK_Hosting__ClientCertificateMode=RequireCertificate
-    VONK_Hosting__ClientCertificateValidation__AllowedThumbprints__0=0123456789ABCDEF0123456789ABCDEF01234567
-    VONK_Hosting__ClientCertificateValidation__TrustedCaCertificates__0=/app/certs/client-root-ca.pem
-    VONK_Hosting__ClientCertificateValidation__TrustedCaCertificates__1=/app/certs/client-intermediate-ca.pem
-    VONK_Hosting__ClientCertificateValidation__RevocationMode=NoCheck
-
-The settings load in this order: ``appsettings.default.json``, ``appsettings.json``, environment variables, ``appsettings.<env>.json`` and then ``appsettings.instance.json``. The instance file wins over an environment variable. If you run Firely Server in a container, make sure that the certificate files are available at the configured paths.
+You can set these settings with environment variables, see :ref:`configure_envvar_appsettings`. Give each list item with its index, for example ``VONK_Hosting__ClientCertificateValidation__TrustedCaCertificates__0``: Firely Server does not start when a list is given without the index. If you run Firely Server in a container, make sure that the certificate files are available at the configured paths.
 
 Logging
 ^^^^^^^
 
 * At startup, Firely Server logs an ``Information`` line with the number of allowed thumbprints, the number of trusted CA certificates and the revocation mode, and a ``Warning`` for each trusted CA that has expired.
-* A rejected client certificate logs one ``Debug`` line with its SHA-1 and SHA-256 thumbprints and the reason. To see it, set the log level of the category ``Vonk.Server.Program`` to ``Debug`` in ``logsettings.instance.json``, and lower the ``restrictedToMinimumLevel`` of the sink that you read.
+* A rejected client certificate logs one ``Debug`` line with its SHA-1 and SHA-256 thumbprints and the reason. To see it, set the log level of the category ``Vonk.Server.Program`` to ``Debug``, see :ref:`configure_log_level`.
 * A rejection happens in the TLS handshake, so a client such as curl reports a TLS error and no HTTP status. A client without a client certificate under ``RequireCertificate`` is refused before the validation runs, and nothing is logged at the default log levels.
 
 Limitations
@@ -221,4 +207,4 @@ Limitations
 * The mutual TLS (mTLS) validation applies to the whole HTTPS port. You cannot limit it to specific paths or pipelines. To require client certificates for only some endpoints, place a reverse proxy or gateway in front of Firely Server that enforces the requirement for those routes, or run a dedicated Firely Server instance for them.
 * Firely Server validates only the client certificate of the TLS connection. A client certificate that a reverse proxy forwards in a header is not validated by Firely Server.
 
-For the setting names and defaults, see :ref:`hosting_client_certificate_validation`. For the same settings in Firely Auth, see :ref:`firely_auth_settings_clientcertificates`.
+For the same settings in Firely Auth, see :ref:`firely_auth_settings_clientcertificates`.

@@ -151,7 +151,7 @@ http and https
       "SendServerHeader": false, // Set to true to send the Server header (Kestrel) in responses
       //"IsHttp1AndHttp2": false, // Set to true to accept HTTP/2 next to HTTP/1.1
       "ClientCertificateMode": "NoCertificate", // NoCertificate, AllowCertificate, RequireCertificate, DelayCertificate
-      //"ClientCertificateValidation": { // Relevant when HttpsPort is present. Available from Firely Server 6.12.0.
+      //"ClientCertificateValidation": { // Relevant when HttpsPort is present.
       //  "AllowedThumbprints": [],
       //  "TrustedCaCertificates": [],
       //  "RevocationMode": "NoCheck" // NoCheck, Online, Offline
@@ -169,7 +169,7 @@ By default Firely Server does not send the ``Server`` header, which would reveal
 
 The `ClientCertificateMode` will instruct Firely Server to request or require a TLS client certificate. See `ASP .NET Core - Client Certificates <https://learn.microsoft.com/en-us/aspnet/core/fundamentals/servers/kestrel/endpoints?#configure-client-certificates-in-appsettingsjson>`_ for more information.
 
-To check the client certificates that clients present, see :ref:`hosting_client_certificate_validation`.
+To check the client certificates that clients present (mutual TLS / mTLS) with ``ClientCertificateValidation``, see :ref:`configure_hosting_client_certificates`.
 
 The :code:`Limits` is mapped to 
 `KestrelServerLimits <https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.server.kestrel.core.kestrelserverlimits>`_
@@ -178,40 +178,6 @@ In the example above, the default value of 1048576 of the property :code:`MaxReq
 You could similarly modify the default value for the maximum number of concurrent connections, 
 `MaxConcurrentConnections <https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.server.kestrel.core.kestrelserverlimits.maxconcurrentconnections#microsoft-aspnetcore-server-kestrel-core-kestrelserverlimits-maxconcurrentconnections>`_, 
 however, we recommend using a reverse proxy in front of Firely server, see :ref:`reverse proxy<deploy_reverseProxy>`, and let the reverse proxy take care of those aspects.
-
-.. _hosting_client_certificate_validation:
-
-Client certificate validation (mutual TLS / mTLS)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-.. note::
-
-   Available from Firely Server 6.12.0.
-
-Use ``ClientCertificateMode`` and ``ClientCertificateValidation`` for mutual TLS (mTLS) with client certificates. Both need ``HttpsPort``, and a change needs a restart. ``ClientCertificateValidation`` has these settings:
-
-.. list-table::
-   :widths: 30 15 15 40
-   :header-rows: 1
-
-   * - Setting
-     - Type
-     - Default
-     - Description
-   * - ``AllowedThumbprints``
-     - array of strings
-     - ``[]``
-     - The thumbprints of the accepted client certificates.
-   * - ``TrustedCaCertificates``
-     - array of strings
-     - ``[]``
-     - PEM or CER files with the certificate authorities (CAs) that a client certificate must chain up to.
-   * - ``RevocationMode``
-     - string
-     - ``NoCheck``
-     - ``NoCheck``, ``Online`` or ``Offline``.
-
-See :ref:`configure_hosting_client_certificates` for an example, the validation rules, startup checks, environment variables, logging and limitations.
 
 .. _validation_options:
 

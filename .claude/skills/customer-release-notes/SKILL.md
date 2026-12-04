@@ -26,7 +26,7 @@ much like a Firely Server one.
 | Input | `RELEASE_NOTES.md` in `FirelyTeam/Vonk` | `RELEASE_NOTES.md` in `FirelyTeam/Firely.Auth` |
 | Target | `releasenotes/releasenotes_vX.rst` (one file per major) | `security/firely-auth/firely-auth-releasenotes.rst` (one file, all versions) |
 | Anchor | `.. _vonk_releasenotes_X_Y_Z:` (underscores) | `.. _firelyauth_releasenotes_X.Y.Z:` (**dots**) |
-| Sections | `Improvements`, `Features`, `Fix`/`Fixed`, `Database`, `Security`, `Programming API changes and plugins`, `Known behavioral changes` | `Feature`, `Fix`, `Configuration`, `Security`, `Database` |
+| Sections | `Improvements`, `Features`, `Fixes`/`Fixed`, `Configuration`, `Database`, `Security`, `Programming API changes and plugins`, `Known behavioral changes` | `Feature`, `Fix`, `Configuration`, `Security`, `Database` |
 | Plugin/API section | yes (Step 5) | no — skip Step 5 |
 
 Both inputs are produced by a `cut-release-notes` skill in the respective product repo, which folds
@@ -38,13 +38,27 @@ Everything below applies to both products unless a step says otherwise.
 ## Step 1 — Read the current conventions before writing anything
 
 **Firely Auth:** read the top of `security/firely-auth/firely-auth-releasenotes.rst`. Entries are
-newest-first directly under the `Release notes` title, and there is one file for all versions — no
+newest-first under the `Release notes` title, and there is one file for all versions — no
 per-major split, so Step 6.3 never applies. Its section headings are `Feature`, `Fix`,
 `Configuration`, `Security` and `Database` under `^^^^`; put a new or changed setting under
 `Configuration` rather than borrowing `Improvements` from the Firely Server file. Read the 2-3 most
 recent entries for voice, then pick up the shared conventions in the Firely Server list below —
-underline style, `#.` lists, double backticks and the `.. attention::` placement are the same. The
-one thing that is *not* the same is the anchor: dots, not underscores.
+underline style, `#.` lists and double backticks are the same. What differs:
+
+- **Anchor:** dots, not underscores.
+- **Attention block:** one `.. attention::` block per release, not several. It opens with "Please
+  review the following before upgrading:" and lists bullets that each start with a bold lead-in
+  (`- **New database migration.** ...`). When the release changes what is logged, one of them is
+  `**Log output.**`; see Step 2.
+- **Database anchor:** the `Database` section has an anchor of its own,
+  `.. _firelyauth_releasenotes_X.Y.Z_database:`, and the attention bullet about the migration links
+  to it.
+- **Pending notes:** between the title and the latest release there can be RST comments
+  (`.. ` followed by an indented block) holding notes written in advance for a change that has not
+  shipped yet, with an instruction to move them into the release that ships it. For each one that
+  belongs to this release, fold its items into the matching sections of the new entry (its
+  `Attention:` items into the attention block) and delete the comment. Leave comments for changes
+  that are not in this release where they are.
 
 **Firely Server:** read the top of `releasenotes/releasenotes_vX.rst` for the highest existing `X` (check
 `releasenotes/` for the file whose title starts with "Current Firely Server release notes"; older
@@ -52,7 +66,7 @@ majors are titled "Old Firely Server release notes (vY.x)"). Look at the 2-3 mos
 entries to (re-)learn:
 - Which section headings this project actually uses, and in what order. Common ones, use only the
   ones a given release needs — most releases don't need all of them:
-  `Improvements`, `Features`, `Fix`/`Fixed`, `Database`, `Security`,
+  `Improvements`, `Features`, `Fixes`/`Fixed`, `Configuration`, `Database`, `Security`,
   `Programming API changes and plugins`, `Known behavioral changes`.
 - Heading underline style (`^^^^` under each section, `----` under the release title, `====` for
   the file's top title), and that the release title underline must be at least as long as the title.
@@ -124,6 +138,10 @@ Three things carry disproportionate weight and are easy to under-report:
   same breath that token values are obfuscated. Silence here gets escalated back as a support
   question.
 
+Put the log volume and what is or is not logged in the `**Log output.**` bullet of the attention
+block, and name each new log line of level `Warning` or higher there, with what the operator should
+do about it.
+
 Do not carry `Duende.IdentityServer.*` internals into the note as explanation. Name a Duende type
 only when the operator has to type it — a log category they configure, a setting they set.
 
@@ -164,7 +182,8 @@ against vX"), and runtime/target-framework upgrades ("recompile targeting netX.0
    this release actually needs, in the order Step 1 established.
 2. Insert it directly above the previously-latest release entry in the same file (new releases go
    at the top — for Firely Server right after the file's intro `.. note::` block, for Firely Auth
-   directly under the `Release notes` title).
+   under the `Release notes` title, below any pending-notes comment that stays because it belongs
+   to a later release).
 3. *Firely Server only.* If this is a new major version with no existing file, create
    `releasenotes/releasenotes_vX.rst` titled "Current Firely Server release notes (vX.x)", and
    re-title the previous major's file from "Current" to "Old" — check `index.rst` /
@@ -176,8 +195,8 @@ against vX"), and runtime/target-framework upgrades ("recompile targeting netX.0
 5. Base the branch on this repo's **`develop`** and open the PR against `develop`. The README's
    "send a pull request to our master branch" line is aimed at outside contributors — the
    maintainers' convention for release notes is `develop`. `master` is what the published site
-   builds from, and the two branches do drift (in September 2026 `master` carried a Firely Auth
-   release entry that `develop` did not), so do not "fix" a missing entry by adding it to `master`:
+   builds from, and the two branches can drift: `master` can carry a release entry that `develop`
+   lacks. Do not "fix" a missing entry by adding it to `master`:
    that is the drift, not the remedy. Add it to `develop` and raise the divergence separately.
 
 ## Step 7 — Re-check for stragglers

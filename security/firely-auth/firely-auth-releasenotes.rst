@@ -19,6 +19,34 @@ Release notes
 
    #. New settings: ``Email:Smtp:AuthenticationMode`` (default ``Password``) and ``Email:Smtp:OAuth2`` (``TenantId``, ``ClientId``, ``ClientSecret`` or ``ClientCertificatePath`` with ``ClientCertificatePassword``, ``Scope``, ``AuthorityHost``). See :ref:`firely_auth_settings_email`.
 
+
+.. _firelyauth_releasenotes_4.9.1:
+
+Release 4.9.1, December 3rd, 2026
+---------------------------------
+
+This hotfix release fixes errors when saving larger app registrations and clients on SQL Server.
+
+.. attention::
+
+    Please review the following before upgrading if you are running Firely Auth against a SQL server backend:
+
+    - **Create a database backup.** At its first start, Firely Auth will apply a database migration. See the database section below for details.
+
+Fix
+^^^
+
+#. Requesting an app registration on SQL Server no longer fails with a ``500`` error. Change requests that were already stored are kept.
+#. Saving a client on SQL Server no longer fails with a ``500`` error when it allows many resource types, for example after selecting several resource groups, or when it has long URLs for its privacy policy or terms of service. Clients that allow all resource types were not affected.
+#. A reason or email address that is too long is now rejected with ``400 Bad Request`` instead of a ``500`` error. A reason, given when an app developer requests an account or when a client or account request is updated, approved or declined, may be at most 1024 characters. The email address of a new user, representative or initial administrator may be at most 256 characters. The fields in the admin UI stop at these lengths.
+#. An account request from an app developer and an admin's update of a client request are now validated, and rejected with ``400 Bad Request`` when they are not valid. The email address of an app developer must be a valid email address and the full name must be filled in, as was already the case when an admin creates the account.
+#. When an external identity provider sends an ``email`` claim longer than 256 characters, the login stops with an error instead of creating an account, and Firely Auth logs a ``Warning``. The email address itself is not logged.
+
+Database
+^^^^^^^^
+
+Firely Auth applies the database migrations automatically at startup. On SQL Server, this release widens the ``Before``, ``RequestedData`` and ``After`` columns of the ``ChangeRequests`` table and the ``Value`` column of the ``ClientProperties`` table to ``nvarchar(max)``. If the database migration fails, run the new scripts from the binaries before you start the new version: ``10-WidenChangeRequestData.sql`` and ``11-WidenClientPropertyValue.sql`` in ``scripts/SqlServer/``. On SQLite, the update scripts ``11-WidenChangeRequestData.sql`` and ``12-WidenClientPropertyValue.sql`` in ``scripts/Sqlite/`` only register a proxy migration to keep them aligned with SQL Server. They contain no actual schema changes.
+
 .. _firelyauth_releasenotes_4.9.0:
 
 Release 4.9.0, November 20th, 2026

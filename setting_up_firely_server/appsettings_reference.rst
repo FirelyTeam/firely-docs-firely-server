@@ -150,7 +150,12 @@ http and https
       //"PathBase": "<subpath-to-firely-server>",
       "SendServerHeader": false, // Set to true to send the Server header (Kestrel) in responses
       //"IsHttp1AndHttp2": false, // Set to true to accept HTTP/2 next to HTTP/1.1
-      "ClientCertificateMode": "NoCertificate" // NoCertificate, AllowCertificate, RequireCertificate,
+      "ClientCertificateMode": "NoCertificate", // NoCertificate, AllowCertificate, RequireCertificate, DelayCertificate
+      //"ClientCertificateValidation": { // Relevant when HttpsPort is present.
+      //  "AllowedThumbprints": [],
+      //  "TrustedCaCertificates": [],
+      //  "RevocationMode": "NoCheck" // NoCheck, Online, Offline
+      //},
       "Limits": {
           "MaxRequestBufferSize": 2097152 // Kestrel default: 1048576.
     }
@@ -163,6 +168,8 @@ In case Firely Server is hosted behind a reverse proxy using a subpath as part o
 By default Firely Server does not send the ``Server`` header, which would reveal the web server (Kestrel) that it runs on. Set ``SendServerHeader`` to ``true`` to send it.
 
 The `ClientCertificateMode` will instruct Firely Server to request or require a TLS client certificate. See `ASP .NET Core - Client Certificates <https://learn.microsoft.com/en-us/aspnet/core/fundamentals/servers/kestrel/endpoints?#configure-client-certificates-in-appsettingsjson>`_ for more information.
+
+To check the client certificates that clients present (mutual TLS / mTLS) with ``ClientCertificateValidation``, see :ref:`configure_hosting_client_certificates`.
 
 The :code:`Limits` is mapped to 
 `KestrelServerLimits <https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.server.kestrel.core.kestrelserverlimits>`_

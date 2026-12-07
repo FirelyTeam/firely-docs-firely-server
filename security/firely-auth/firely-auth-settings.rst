@@ -5,6 +5,8 @@ Firely Auth Settings
 
 Firely Auth can be configured extensively. This page lists all the settings and refers to some detail pages for some of the sections.
 
+.. _firely_auth_settings_files_variables:
+
 Settings files and variables
 ----------------------------
 
@@ -17,9 +19,7 @@ Just like Firely Server itself, Firely Auth features a hierarchy of settings fil
 
 Unsure how to name your variables? This works the same as with :ref:`configure_envvar`.
 
-.. _firely_auth_settings_envvar_arrays:
-
-For lists of objects, such as ``ExternalIdentityProviders:IdentityProvider``, keep in mind:
+For settings that are lists of objects, such as ``ExternalIdentityProviders:IdentityProvider``, keep in mind:
 
 - A list that is set with environment variables replaces the whole list from the lower-priority settings files. The entries are not merged one by one. With several identity providers, set at least one variable for each entry you keep, or the entries without a variable are dropped. The other settings of an entry that has a variable are still taken from the settings file.
 - The index in the variable name is the position of the entry in the list, not a name. If you reorder the entries in the settings file, the secrets from the environment variables are attached to other identity providers. Change the variables together with the order.
@@ -881,7 +881,7 @@ External identity providers
   - ``id_token`` – Requests an ID token directly from the authorization endpoint (implicit flow).
   - ``code`` – Requests an authorization code which is later exchanged for tokens (authorization code flow).
 - ``IdTokenRequiresDecryption``: true / false - Indicates whether the ID token received from the external identity provider is encrypted and requires decryption. The default is ``false``.
-- ``IdTokenDecryptionKey``: string - The RSA private key for decrypting the ID token, as a JSON Web Key (JWK) in a string. It is required when ``IdTokenRequiresDecryption`` is ``true``. Generate the key pair outside Firely Auth and give the identity provider the corresponding public certificate (ID.me, for example, asks for a Base64 X.509 certificate with a 2048-bit RSA key, see the `ID.me documentation <https://docs.id.me/guides/open-id-connect/configuration>`_). The value is a string, not a JSON object: in a JSON settings file the quotes of the JWK must be escaped, which you avoid by setting it with an environment variable (see :ref:`environment variables for lists <firely_auth_settings_envvar_arrays>`). Firely Auth does not start when the value is not a valid JWK; that check only reports the scheme of the identity provider when ``AllowAutoProvision`` is ``true``. The value is not written to the configuration log.
+- ``IdTokenDecryptionKey``: string - The RSA private key for decrypting the ID token, as a JSON Web Key (JWK) in a string. It is required when ``IdTokenRequiresDecryption`` is ``true``. Generate the key pair outside Firely Auth and give the identity provider the corresponding public certificate (ID.me, for example, asks for a Base64 X.509 certificate with a 2048-bit RSA key, see the `ID.me documentation <https://docs.id.me/guides/open-id-connect/configuration>`_). The value is a string, not a JSON object: in a JSON settings file the quotes of the JWK must be escaped, which you avoid by setting it with an environment variable (see :ref:`settings files and variables <firely_auth_settings_files_variables>`). Firely Auth does not start when the value is not a valid JWK; that check only reports the scheme of the identity provider when ``AllowAutoProvision`` is ``true``. The value is not written to the configuration log.
 -	``AllowAutoProvision``: true / false - If true, Firely Auth will automatically create a user in its own database if the user logs in with an external identity provider for the first time. The user will be created with the claims that are provided by the external identity provider. Note that either the ``UserClaimsFromIdToken`` or ``FhirUserLookupClaimsMapping`` setting may be necessary to map a custom user claim from the identity provider to the required ``fhirUser`` claim. A request to Firely Server will attempt to match the user to a ``Patient`` or ``Practitioner`` resource and, if found, the respective resource ID will be used as the ``fhirUser`` claim. 
 - ``AutoProvisionFromSecurityGroup``: When ``AllowAutoProvision`` is true, this setting allows you to specify a security group that the user must be a member of in order to be automatically provisioned. If the user is not a member of this group, the user will not be automatically provisioned.
 - ``UserClaimsFromIdToken``: This setting allows you to map the claims from the token that is received from the external identity provider to the claims that are stored in the Firely Auth database. The key is the claim that is received from the external identity provider. This key can be copied as a value that is recognized by Firely Auth. For intance, Azure is able to provide ``fhirUser`` claim to the token, but will prefix this claim with ``extn.``. The CopyAs field can be used to remove this prefix, so that Firely Auth is able to recognize the ``fhirUser`` claim. Map at most one claim to ``fhirUser`` (by its ``CopyAs``, or by its ``Key`` when it has no ``CopyAs``): Firely Auth does not start when an identity provider maps more than one. The claim types ``role``, ``sub``, ``scope``, ``client_id``, ``amr``, ``idp``, ``aud``, ``iss``, ``auth_time`` and ``fineGrainedScope`` are reserved and are not copied from the identity provider.

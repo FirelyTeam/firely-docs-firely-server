@@ -285,4 +285,4 @@ Example configuration for ID.me
         ]
     }
 
-Auto-provisioning needs an ``email`` claim and a name (see above), so the ID.me policy must return the email address and the name. Set the client secret with an environment variable instead of the settings file, see :ref:`environment variables for lists <firely_auth_settings_envvar_arrays>`. The ``gender`` claim name is the name that the example expects in the ID token. Check which claims your ID.me policy returns.
+Auto-provisioning needs an ``email`` claim and a name (see above), so the ID.me policy must return the email address and the name. Set the client secret with an environment variable instead of the settings file, see :ref:`settings files and variables <firely_auth_settings_files_variables>`. The ``gender`` claim name is the name that the example expects in the ID token. Check which claims your ID.me policy returns.

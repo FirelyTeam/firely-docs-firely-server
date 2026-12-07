@@ -12,13 +12,14 @@ Multiple configuration parts are necessary to enable SSO in Firely Auth:
 
     Technically Firely Auth uses an implicit token workflow to access an ID token from the external system. 
     Make sure to generate an OAuth 2 client id and client secret for Firely Auth. Additionally, ensure that the client is allowed to access ID tokens.
-    Firely Auth must be allowed to allowed request an ``openid``, ``profile`` and ``email`` scope.
+    Firely Auth must be allowed to allowed request an ``openid``, ``profile`` and ``email`` scope, or the scopes you configure in the ``Scope`` setting. The ``ResponseType`` setting selects the flow: ``id_token`` (the default, implicit flow) or ``code`` (authorization code flow). Firely Auth does not call the userinfo endpoint of the external system, so all claims that Firely Auth needs must be in the ID token.
 
 #. Configure user accounts in the remote SSO provider
     
     Each user account must be associated with a unique claim inside the ID token.
     For each SSO user Firely Auth keeps a local password-less account which acts as a statement that at some point in time the SSO has logged into Firely Auth.
     This password-less account is auto-provisioned if the ``AllowAutoProvision`` setting is enabled for the SSO provider. Otherwise an admin needs to create the SSO account via the UI or REST API of Firely Auth.
+    To auto-provision an account, the ID token must contain an ``email`` claim and a name: either a ``name`` claim, or ``fname`` and ``lname`` claims as sent by ID.me. Otherwise the login is refused.
 
     .. note::
 
@@ -219,3 +220,69 @@ Example configuration for Microsoft Entra
             }
         ]
     }
+
+Encrypted ID tokens
+-------------------
+
+If the external identity provider encrypts its ID tokens, set ``IdTokenRequiresDecryption`` to ``true`` and provide the RSA private key as a JWK string in ``IdTokenDecryptionKey``. Generate the key pair outside Firely Auth and give the identity provider the corresponding public certificate. See :ref:`firely_auth_settings_externalidp` for the details, including how to pass the key in a settings file or an environment variable.
+
+Using ID.me
+-----------
+
+`ID.me <https://developers.id.me/>`_ is an OpenID Connect provider. Register Firely Auth as a client with ID.me, and register the redirect URI ``https://<Firely Auth base endpoint>/federation/idme/signin`` there. ID.me matches the redirect URI exactly, without wildcards, and the part ``idme`` must be identical to the ``Scheme`` below.
+
+Keep in mind when configuring ID.me:
+
+- ID.me requests the scope ``openid`` and exactly one policy handle (the policy defines which attributes ID.me returns). The ``profile`` and ``email`` scopes are not used.
+- ID.me uses non-standard claim names, such as ``fname``, ``lname`` and ``uuid``.
+- Attributes other than email, UUID, name and postal code must be enabled in the ID.me policy before they are in the ID token.
+- Firely Auth does not call the userinfo endpoint, so every claim it needs must be in the ID token.
+- Matching a user to a ``Patient`` or ``Practitioner`` on name and birth date can match the wrong person. Prefer an identifier where you have one.
+- The claim ``sub`` is reserved: it is not copied by ``UserClaimsFromIdToken``. Copy the ``uuid`` claim instead.
+
+Example configuration for ID.me
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.. code-block:: json
+
+    "ExternalIdentityProviders": {
+        "IdentityProvider": [
+            {
+                "Scheme": "idme",
+                "DisplayName": "Login via ID.me",
+
+                // Sandbox: https://api.idmelabs.com/oidc/
+                "Authority": "https://api.id.me/oidc/",
+                "ClientId": "<ID.me client id>",
+                "ClientSecret": "<ID.me client secret>",
+
+                // openid and exactly one ID.me policy handle
+                "Scope": "openid <ID.me policy handle>",
+                "ResponseType": "code",
+                "LogoutMethod": "LocalOnly",
+                "AllowAutoProvision": true,
+                "UserClaimsFromIdToken": [
+                    { "Key": "uuid" }
+                ],
+                "FhirUserLookupClaimsMapping": [
+                    {
+                        "SearchParameterName": "given",
+                        "CopySearchParameterValuesFromClaims": [ "fname" ]
+                    },
+                    {
+                        "SearchParameterName": "family",
+                        "CopySearchParameterValuesFromClaims": [ "lname" ]
+                    },
+                    {
+                        "SearchParameterName": "gender",
+                        "CopySearchParameterValuesFromClaims": [ "gender" ]
+                    },
+                    {
+                        "SearchParameterName": "birthdate",
+                        "CopySearchParameterValuesFromClaims": [ "birth_date" ]
+                    }
+                ]
+            }
+        ]
+    }
+
+Auto-provisioning needs an ``email`` claim and a name (see above), so the ID.me policy must return the email address and the name. Set the client secret with an environment variable instead of the settings file, see :ref:`environment variables for lists <firely_auth_settings_envvar_arrays>`. The ``gender`` claim name is the name that the example expects in the ID token. Check which claims your ID.me policy returns.

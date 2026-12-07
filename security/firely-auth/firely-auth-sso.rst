@@ -224,7 +224,7 @@ Example configuration for Microsoft Entra
 Encrypted ID tokens
 -------------------
 
-If the external identity provider encrypts its ID tokens, set ``IdTokenRequiresDecryption`` to ``true`` and provide the RSA private key as a JWK string in ``IdTokenDecryptionKey``. Generate the key pair outside Firely Auth and give the identity provider the corresponding public certificate. See :ref:`firely_auth_settings_externalidp` for the details, including how to pass the key in a settings file or an environment variable.
+If the external identity provider encrypts its ID tokens, set ``IdTokenRequiresDecryption`` to ``true`` and provide the RSA private key as a JWK string in ``IdTokenDecryptionKey``. See :ref:`firely_auth_settings_externalidp` for how to generate the key and how to pass it in a settings file or an environment variable.
 
 Using ID.me
 -----------
@@ -236,7 +236,6 @@ Keep in mind when configuring ID.me:
 - ID.me requests the scope ``openid`` and exactly one policy handle (the policy defines which attributes ID.me returns). The ``profile`` and ``email`` scopes are not used. The policy handle is whatever ID.me enabled for your client, for example ``military`` or an assurance-level URI such as ``http://idmanagement.gov/ns/assurance/ial/2/aal/2``.
 - ID.me uses non-standard claim names, such as ``fname``, ``lname`` and ``uuid``.
 - Attributes other than email, UUID, name and postal code must be enabled in the ID.me policy before they are in the ID token.
-- Firely Auth does not call the userinfo endpoint, so every claim it needs must be in the ID token.
 - Matching a user to a ``Patient`` or ``Practitioner`` on name and birth date can match the wrong person. Prefer an identifier where you have one.
 - The claim ``sub`` is reserved: it is not copied by ``UserClaimsFromIdToken``. Copy the ``uuid`` claim instead.
 
@@ -285,4 +284,4 @@ Example configuration for ID.me
         ]
     }
 
-Auto-provisioning needs an ``email`` claim and a name (see above), so the ID.me policy must return the email address and the name. Set the client secret with an environment variable instead of the settings file, see :ref:`settings files and variables <firely_auth_settings_files_variables>`. The ``gender`` claim name is the name that the example expects in the ID token. Check which claims your ID.me policy returns.
+Set the client secret with an environment variable instead of the settings file, see :ref:`settings files and variables <firely_auth_settings_files_variables>`. The ``gender`` claim name is the name that the example expects in the ID token. Check which claims your ID.me policy returns.

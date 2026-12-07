@@ -41,13 +41,13 @@
      - 1.6.1
      - Apache-2.0
    * - `Fhir.Metrics <https://www.nuget.org/packages/Fhir.Metrics>`__
-     - 1.4.0
+     - 1.4.1
      - BSD-3-Clause
    * - `Firely.Fhir.Packages <https://www.nuget.org/packages/Firely.Fhir.Packages>`__
      - 5.0.2
      - BSD-3-Clause
    * - `Firely.Fhir.Validation <https://www.nuget.org/packages/Firely.Fhir.Validation>`__
-     - 3.4.0
+     - 3.7.0
      - BSD-3-Clause
    * - `Firely.Server.Contracts <https://www.nuget.org/packages/Firely.Server.Contracts>`__
      - 1.2.0
@@ -89,10 +89,10 @@
      - 8.5.7
      - Apache-2.0
    * - `MessagePack <https://www.nuget.org/packages/MessagePack>`__
-     - 3.1.10
+     - 3.1.12
      - MIT
    * - `MessagePack.Annotations <https://www.nuget.org/packages/MessagePack.Annotations>`__
-     - 3.1.10
+     - 3.1.12
      - MIT
    * - `Microsoft.ApplicationInsights <https://www.nuget.org/packages/Microsoft.ApplicationInsights>`__
      - 2.23.0
@@ -137,7 +137,7 @@
      - 6.0.2
      - Microsoft
    * - `Microsoft.Data.Sqlite.Core <https://www.nuget.org/packages/Microsoft.Data.Sqlite.Core>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.EntityFrameworkCore <https://www.nuget.org/packages/Microsoft.EntityFrameworkCore>`__
      - 8.0.11
@@ -146,97 +146,97 @@
      - 8.0.11
      - MIT
    * - `Microsoft.Extensions.Caching.Abstractions <https://www.nuget.org/packages/Microsoft.Extensions.Caching.Abstractions>`__
-     - 10.0.9
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Caching.Memory <https://www.nuget.org/packages/Microsoft.Extensions.Caching.Memory>`__
-     - 10.0.9
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Configuration <https://www.nuget.org/packages/Microsoft.Extensions.Configuration>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Configuration.Abstractions <https://www.nuget.org/packages/Microsoft.Extensions.Configuration.Abstractions>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Configuration.Binder <https://www.nuget.org/packages/Microsoft.Extensions.Configuration.Binder>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Configuration.CommandLine <https://www.nuget.org/packages/Microsoft.Extensions.Configuration.CommandLine>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Configuration.EnvironmentVariables <https://www.nuget.org/packages/Microsoft.Extensions.Configuration.EnvironmentVariables>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Configuration.FileExtensions <https://www.nuget.org/packages/Microsoft.Extensions.Configuration.FileExtensions>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Configuration.Json <https://www.nuget.org/packages/Microsoft.Extensions.Configuration.Json>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Configuration.UserSecrets <https://www.nuget.org/packages/Microsoft.Extensions.Configuration.UserSecrets>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.DependencyInjection <https://www.nuget.org/packages/Microsoft.Extensions.DependencyInjection>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.DependencyInjection.Abstractions <https://www.nuget.org/packages/Microsoft.Extensions.DependencyInjection.Abstractions>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.DependencyModel <https://www.nuget.org/packages/Microsoft.Extensions.DependencyModel>`__
      - 10.0.0
      - MIT
    * - `Microsoft.Extensions.Diagnostics <https://www.nuget.org/packages/Microsoft.Extensions.Diagnostics>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Diagnostics.Abstractions <https://www.nuget.org/packages/Microsoft.Extensions.Diagnostics.Abstractions>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.FileProviders.Abstractions <https://www.nuget.org/packages/Microsoft.Extensions.FileProviders.Abstractions>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.FileProviders.Physical <https://www.nuget.org/packages/Microsoft.Extensions.FileProviders.Physical>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.FileSystemGlobbing <https://www.nuget.org/packages/Microsoft.Extensions.FileSystemGlobbing>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Hosting <https://www.nuget.org/packages/Microsoft.Extensions.Hosting>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Hosting.Abstractions <https://www.nuget.org/packages/Microsoft.Extensions.Hosting.Abstractions>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Logging <https://www.nuget.org/packages/Microsoft.Extensions.Logging>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Logging.Abstractions <https://www.nuget.org/packages/Microsoft.Extensions.Logging.Abstractions>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Logging.ApplicationInsights <https://www.nuget.org/packages/Microsoft.Extensions.Logging.ApplicationInsights>`__
      - 2.23.0
      - MIT
    * - `Microsoft.Extensions.Logging.Configuration <https://www.nuget.org/packages/Microsoft.Extensions.Logging.Configuration>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Logging.Console <https://www.nuget.org/packages/Microsoft.Extensions.Logging.Console>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Logging.Debug <https://www.nuget.org/packages/Microsoft.Extensions.Logging.Debug>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Logging.EventLog <https://www.nuget.org/packages/Microsoft.Extensions.Logging.EventLog>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Logging.EventSource <https://www.nuget.org/packages/Microsoft.Extensions.Logging.EventSource>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Options <https://www.nuget.org/packages/Microsoft.Extensions.Options>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Options.ConfigurationExtensions <https://www.nuget.org/packages/Microsoft.Extensions.Options.ConfigurationExtensions>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Extensions.Primitives <https://www.nuget.org/packages/Microsoft.Extensions.Primitives>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.Identity.Client <https://www.nuget.org/packages/Microsoft.Identity.Client>`__
      - 4.80.0
@@ -275,7 +275,7 @@
      - 172.76.0
      - MIT
    * - `Microsoft.Win32.SystemEvents <https://www.nuget.org/packages/Microsoft.Win32.SystemEvents>`__
-     - 8.0.0
+     - 6.0.0
      - MIT
    * - `MongoDB.Bson <https://www.nuget.org/packages/MongoDB.Bson>`__
      - 3.8.1
@@ -383,7 +383,7 @@
      - 3.0.5
      - Apache-2.0
    * - `Superpower <https://www.nuget.org/packages/Superpower>`__
-     - 3.0.0
+     - 3.2.1
      - Apache-2.0
    * - `System.ClientModel <https://www.nuget.org/packages/System.ClientModel>`__
      - 1.8.0
@@ -407,13 +407,13 @@
      - 6.0.0
      - MIT
    * - `System.Diagnostics.EventLog <https://www.nuget.org/packages/System.Diagnostics.EventLog>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `System.Diagnostics.PerformanceCounter <https://www.nuget.org/packages/System.Diagnostics.PerformanceCounter>`__
      - 6.0.0
      - MIT
    * - `System.Drawing.Common <https://www.nuget.org/packages/System.Drawing.Common>`__
-     - 8.0.20
+     - 6.0.0
      - MIT
    * - `System.IdentityModel.Tokens.Jwt <https://www.nuget.org/packages/System.IdentityModel.Tokens.Jwt>`__
      - 8.19.2

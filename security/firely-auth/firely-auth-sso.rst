@@ -229,7 +229,7 @@ If the external identity provider encrypts its ID tokens, set ``IdTokenRequiresD
 Using ID.me
 -----------
 
-`ID.me <https://developers.id.me/>`_ is an OpenID Connect provider. Register Firely Auth as a client with ID.me, and register the redirect URI ``https://<Firely Auth base endpoint>/federation/idme/signin`` there. ID.me matches the redirect URI exactly, without wildcards, and the part ``idme`` must be identical to the ``Scheme`` below.
+`ID.me <https://developers.id.me/>`_ is an identity verification service: users verify their identity once and then sign in to other services with it. Firely Auth connects to ID.me over OpenID Connect, so users can log in to Firely Auth with their verified ID.me account. Register Firely Auth as a client with ID.me, and register the redirect URI ``https://<Firely Auth base endpoint>/federation/idme/signin`` there. ID.me matches the redirect URI exactly, without wildcards, and the part ``idme`` must be identical to the ``Scheme`` below.
 
 Keep in mind when configuring ID.me:
 

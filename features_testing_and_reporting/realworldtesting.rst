@@ -118,12 +118,15 @@ To configure RWT one needs to also have values for connecting to InfluxDB config
             "Host": "https://influxdb-host-url",
             "Bucket": "bucket-name",
             "Token": "bucket-connection-token",
-            "Organization": "organization-name"
+            "Organization": "organization-name",
+            "QueryTimeout": "00:05:00"
         }
     }
 
-InfluxDb has a concept of buckets and organizations, so one would need to use the same bucket for writing and reading data to the backend. 
+InfluxDb has a concept of buckets and organizations, so one would need to use the same bucket for writing and reading data to the backend.
 However it is advised to use tokens with different access rights, since querying data while executing RWT operation only requires read access enabled.
+
+``QueryTimeout`` sets the longest time a query to InfluxDB may take (format: ``[d.]hh:mm:ss``), between ``00:00:01`` and ``01:00:00``. A query that takes longer fails the task. This setting is optional; the default is ``00:05:00``.
 
 In addition, there is the following configuration section for the Real World Testing operation itself:
 

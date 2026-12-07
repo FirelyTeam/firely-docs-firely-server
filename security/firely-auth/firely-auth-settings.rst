@@ -22,7 +22,7 @@ Unsure how to name your variables? This works the same as with :ref:`configure_e
 For settings that are lists of objects, such as ``ExternalIdentityProviders:IdentityProvider``, keep in mind:
 
 - A list that is set with environment variables replaces the whole list from the lower-priority settings files. The entries are not merged one by one. With several identity providers, set at least one variable for each entry you keep, or the entries without a variable are dropped. The other settings of an entry that has a variable are still taken from the settings file.
-- The index in the variable name is the position of the entry in the list, not a name. If you reorder the entries in the settings file, the secrets from the environment variables are attached to other identity providers. Change the variables together with the order.
+- The index in the variable name is the position of the entry in the list, starting at 0, not a name. For example, ``FIRELY_AUTH_ExternalIdentityProviders__IdentityProvider__1__ClientSecret`` sets the client secret of the second entry. If you reorder or remove entries in the settings file, the secrets from the environment variables are attached to other identity providers. Change the variables together with the settings file.
 - Firely Auth does not read a setting from a mounted secret file. Pass the value in an environment variable.
 
 If you are working with deployments on Azure or AWS, it is necessary to load any configuration in a separate folder in the root of Firely Auth. Providing a folder for your settings files also works the same as with :ref:`configure_settings_path`, but then using the environment variable ``FIRELY_AUTH_PATH_TO_SETTINGS``.

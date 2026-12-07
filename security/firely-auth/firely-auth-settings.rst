@@ -19,7 +19,7 @@ Just like Firely Server itself, Firely Auth features a hierarchy of settings fil
 
 Unsure how to name your variables? This works the same as with :ref:`configure_envvar`.
 
-Lists, such as ``ExternalIdentityProviders:IdentityProvider``, are set with an index in the variable name, see :ref:`configure_envvar_arrays`. For example, ``FIRELY_AUTH_ExternalIdentityProviders__IdentityProvider__1__ClientSecret`` sets the client secret of the second identity provider. Firely Auth does not read settings from mounted secret files, so pass secrets in environment variables.
+To set a list, such as ``ExternalIdentityProviders:IdentityProvider``, add the index of the entry to the variable name, as described in :ref:`configure_envvar_arrays`. For example, ``FIRELY_AUTH_ExternalIdentityProviders__IdentityProvider__1__ClientSecret`` sets the client secret of the second identity provider. Firely Auth does not read settings from mounted secret files, so pass secrets in environment variables.
 
 If you are working with deployments on Azure or AWS, it is necessary to load any configuration in a separate folder in the root of Firely Auth. Providing a folder for your settings files also works the same as with :ref:`configure_settings_path`, but then using the environment variable ``FIRELY_AUTH_PATH_TO_SETTINGS``.
 

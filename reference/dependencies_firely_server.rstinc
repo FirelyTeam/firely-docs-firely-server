@@ -86,28 +86,28 @@
      - 0.10.0
      - Apache-2.0
    * - `Fhir.Metrics <https://www.nuget.org/packages/Fhir.Metrics>`__
-     - 1.4.0
+     - 1.4.1
      - BSD-3-Clause
    * - `Firely.Fhir.Packages <https://www.nuget.org/packages/Firely.Fhir.Packages>`__
      - 5.0.2
      - BSD-3-Clause
    * - `Firely.Fhir.Validation <https://www.nuget.org/packages/Firely.Fhir.Validation>`__
-     - 3.4.0
+     - 3.7.0
      - BSD-3-Clause
    * - `Firely.Fhir.Validation.Compilation <https://www.nuget.org/packages/Firely.Fhir.Validation.Compilation>`__
-     - 3.4.0
+     - 3.7.0
      - BSD-3-Clause
    * - `Firely.Fhir.Validation.Compilation.STU3 <https://www.nuget.org/packages/Firely.Fhir.Validation.Compilation.STU3>`__
-     - 3.4.0
+     - 3.7.0
      - BSD-3-Clause
    * - `Firely.Fhir.Validation.R4 <https://www.nuget.org/packages/Firely.Fhir.Validation.R4>`__
-     - 3.4.0
+     - 3.7.0
      - BSD-3-Clause
    * - `Firely.Fhir.Validation.R5 <https://www.nuget.org/packages/Firely.Fhir.Validation.R5>`__
-     - 3.4.0
+     - 3.7.0
      - BSD-3-Clause
    * - `Firely.Fhir.Validation.STU3 <https://www.nuget.org/packages/Firely.Fhir.Validation.STU3>`__
-     - 3.4.0
+     - 3.7.0
      - BSD-3-Clause
    * - `Firely.Server.Contracts <https://www.nuget.org/packages/Firely.Server.Contracts>`__
      - 1.2.0
@@ -125,40 +125,40 @@
      - 2.70.0
      - Apache-2.0
    * - `HL7.Cql.Abstractions <https://www.nuget.org/packages/HL7.Cql.Abstractions>`__
-     - 2.17.0
+     - 2.19.0
      - BSD-3-Clause
    * - `Hl7.Cql.CodeGeneration.NET <https://www.nuget.org/packages/Hl7.Cql.CodeGeneration.NET>`__
-     - 2.17.0
+     - 2.19.0
      - BSD-3-Clause
    * - `Hl7.Cql.Compiler <https://www.nuget.org/packages/Hl7.Cql.Compiler>`__
-     - 2.17.0
+     - 2.19.0
      - BSD-3-Clause
    * - `Hl7.Cql.CqlToElm <https://www.nuget.org/packages/Hl7.Cql.CqlToElm>`__
-     - 2.17.0
+     - 2.19.0
      - BSD-3-Clause
    * - `Hl7.Cql.CqlToElm.Grammar <https://www.nuget.org/packages/Hl7.Cql.CqlToElm.Grammar>`__
-     - 2.17.0
+     - 2.19.0
      - BSD-3-Clause
    * - `Hl7.Cql.Elm <https://www.nuget.org/packages/Hl7.Cql.Elm>`__
-     - 2.17.0
+     - 2.19.0
      - BSD-3-Clause
    * - `Hl7.Cql.Fhir <https://www.nuget.org/packages/Hl7.Cql.Fhir>`__
-     - 2.17.0
+     - 2.19.0
      - BSD-3-Clause
    * - `Hl7.Cql.Invocation <https://www.nuget.org/packages/Hl7.Cql.Invocation>`__
-     - 2.17.0
+     - 2.19.0
      - BSD-3-Clause
    * - `Hl7.Cql.Iso8601 <https://www.nuget.org/packages/Hl7.Cql.Iso8601>`__
-     - 2.17.0
+     - 2.19.0
      - BSD-3-Clause
    * - `Hl7.Cql.Model <https://www.nuget.org/packages/Hl7.Cql.Model>`__
-     - 2.17.0
+     - 2.19.0
      - BSD-3-Clause
    * - `Hl7.Cql.Packaging <https://www.nuget.org/packages/Hl7.Cql.Packaging>`__
-     - 2.17.0
+     - 2.19.0
      - BSD-3-Clause
    * - `Hl7.Cql.Runtime <https://www.nuget.org/packages/Hl7.Cql.Runtime>`__
-     - 2.17.0
+     - 2.19.0
      - BSD-3-Clause
    * - `Humanizer.Core <https://www.nuget.org/packages/Humanizer.Core>`__
      - 2.14.1
@@ -212,10 +212,10 @@
      - 8.5.7
      - Apache-2.0
    * - `MessagePack <https://www.nuget.org/packages/MessagePack>`__
-     - 3.1.10
+     - 3.1.12
      - MIT
    * - `MessagePack.Annotations <https://www.nuget.org/packages/MessagePack.Annotations>`__
-     - 3.1.10
+     - 3.1.12
      - MIT
    * - `Microsoft.ApplicationInsights <https://www.nuget.org/packages/Microsoft.ApplicationInsights>`__
      - 2.23.0
@@ -275,7 +275,7 @@
      - 6.0.2
      - Microsoft
    * - `Microsoft.Data.Sqlite.Core <https://www.nuget.org/packages/Microsoft.Data.Sqlite.Core>`__
-     - 10.0.12
+     - 10.0.14
      - MIT
    * - `Microsoft.EntityFrameworkCore <https://www.nuget.org/packages/Microsoft.EntityFrameworkCore>`__
      - 10.0.10
@@ -360,9 +360,6 @@
      - MIT
    * - `Microsoft.SqlServer.Server <https://www.nuget.org/packages/Microsoft.SqlServer.Server>`__
      - 1.0.0
-     - MIT
-   * - `Microsoft.Win32.SystemEvents <https://www.nuget.org/packages/Microsoft.Win32.SystemEvents>`__
-     - 8.0.0
      - MIT
    * - `MongoDB.Bson <https://www.nuget.org/packages/MongoDB.Bson>`__
      - 3.8.1
@@ -518,7 +515,7 @@
      - 4.0.1
      - MIT
    * - `Superpower <https://www.nuget.org/packages/Superpower>`__
-     - 3.0.0
+     - 3.2.1
      - Apache-2.0
    * - `System.ClientModel <https://www.nuget.org/packages/System.ClientModel>`__
      - 1.8.0
@@ -546,9 +543,6 @@
      - MIT
    * - `System.Diagnostics.PerformanceCounter <https://www.nuget.org/packages/System.Diagnostics.PerformanceCounter>`__
      - 6.0.0
-     - MIT
-   * - `System.Drawing.Common <https://www.nuget.org/packages/System.Drawing.Common>`__
-     - 8.0.20
      - MIT
    * - `System.IdentityModel.Tokens.Jwt <https://www.nuget.org/packages/System.IdentityModel.Tokens.Jwt>`__
      - 8.19.2

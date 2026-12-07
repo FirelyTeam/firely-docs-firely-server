@@ -316,6 +316,9 @@ Alternatively a POST request might be executed, here query parameters are passed
 
 This request triggers the execution of the specified Flux query against the InfluxDB dataset, with the provided parameters dynamically injected into the query.
 
+.. note::
+   If the Library resource found for the given `url` has no valid base64 encoded Flux query in `content.data`, $realworldtesting returns HTTP Statuscode 400 (Bad Request) with an OperationOutcome instead of starting the task.
+
 Operation Response
 ------------------
 
@@ -335,7 +338,7 @@ There are six possible status options:
 6. Cancelled
 
 * If a task is Queued or Active, GET $realworldtestingstatus will return the status in the X-Progress header
-* If a task is Complete, GET $realworldtestingstatus will return the results with a result bundle (see example below).
+* If a task is Complete, GET $realworldtestingstatus will return the results with a result bundle (see example below). If the query found no matching data for the requested period, the result value is 0 and the bundle entry's `response.outcome` holds an OperationOutcome with a warning.
 * If a task is Failed, GET $realworldtestingstatus will return HTTP Statuscode 500 with an OperationOutcome.
 * If a task is on status CancellationRequested or Cancelled, GET $realworldtestingstatus will return HTTP Statuscode 404 (Not Found) with an OperationOutcome stating that the request was cancelled.
 

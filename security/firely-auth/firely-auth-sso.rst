@@ -233,7 +233,7 @@ Using ID.me
 
 Keep in mind when configuring ID.me:
 
-- ID.me requests the scope ``openid`` and exactly one policy handle (the policy defines which attributes ID.me returns). The ``profile`` and ``email`` scopes are not used.
+- ID.me requests the scope ``openid`` and exactly one policy handle (the policy defines which attributes ID.me returns). The ``profile`` and ``email`` scopes are not used. The policy handle is whatever ID.me enabled for your client, for example ``military`` or an assurance-level URI such as ``http://idmanagement.gov/ns/assurance/ial/2/aal/2``.
 - ID.me uses non-standard claim names, such as ``fname``, ``lname`` and ``uuid``.
 - Attributes other than email, UUID, name and postal code must be enabled in the ID.me policy before they are in the ID token.
 - Firely Auth does not call the userinfo endpoint, so every claim it needs must be in the ID token.

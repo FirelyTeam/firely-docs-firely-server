@@ -132,7 +132,14 @@ The general pattern for implementing ISearchRepository is:
    * ``pagesize``: should be the value of the _count argument, unless you changed it for some reason.
    * ``totalCount``: total number of results, if there are more than you are returning right now.
    * ``skip``: number of results skipped in this set (if you are serving page x of y).
-   
+
+   .. note::
+      A facade that leaves out records it cannot convert cannot tell from the number of resources on a page whether
+      more results follow. Use ``SearchResult.WithNextPageToken`` instead, to get a ``next`` link even when this page
+      holds fewer resources than ``pagesize``, or none. Firely Server passes the token back in the
+      ``_continuationToken`` argument. Use ``SearchResult.LastPage`` for the last page. To report the records left
+      out, add a Warning-severity issue with ``arguments.ResourceTypeArguments().Issue(...)``.
+
 For a Facade on a relational database we provide a starting point with ``Vonk.Facade.Relational.SearchRepository``. Follow the exercise in :ref:`facadestart` to see how that is done.
 
 .. _vonk_reference_api_ichangerepository:

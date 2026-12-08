@@ -222,6 +222,8 @@ Keep in mind:
 * Save the file with Unix (LF) line endings when it is used on Linux or in a container. Otherwise a trailing carriage return can end up in the values.
 * The file usually contains secrets such as connection strings. Restrict access to the file, and do not commit it to source control.
 
+.. _configure_envvar_arrays:
+
 Arrays in Environment Variables
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

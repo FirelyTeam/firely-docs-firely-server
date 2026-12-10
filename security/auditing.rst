@@ -196,13 +196,15 @@ The downside is that writing to the audit log is blocking and Firely Server now 
 AuditEvent logging
 ------------------
 
-There is no further configuration for AuditEvent logging. If you include it in the pipeline, it will start generating AuditEvent resources, conforming to the IHE `Basic Audit Log Patterns (BALP)`_ ImplementationGuide.
+There is no further configuration for AuditEvent logging. If you include it in the pipeline, it will start generating AuditEvent resources, conforming to the IHE `Basic Audit Log Patterns (BALP)`_ ImplementationGuide. With ``EnableAuditEventLogging`` set to ``true``, Firely Server needs a repository that supports search, and stops at startup with an error when none is configured.
 
 .. note::
 
    AuditEvents will not get generated if your configuration restricts the list of supported FHIR resources and ``AuditEvent`` is not included (see :ref:`supportedmodel`).
 
 For transactions and batches the audit plugin will create an AuditEvent for the transaction/batch as a whole *and* one for every entry in the transaction/batch.
+
+On R4 and R5 AuditEvents, the user agent also gets a ``role`` when the ``fhirUser`` of the access token is a RelatedPerson on this server and the request runs in the compartment of the Patient that ``RelatedPerson.patient`` refers to: ``http://terminology.hl7.org/CodeSystem/v3-RoleClass#AGNT`` ("agent"), and the codings of each ``RelatedPerson.relationship``, copied unchanged. To find the role, Firely Server reads that RelatedPerson once for each such request that gets an AuditEvent. When it cannot be read, the AuditEvent is still written, without a role, and a warning is logged.
 
 Firely Server does not allow you to update or delete the AuditEvent resources it generated through the RESTful API, so the Audit log cannot be tampered with:
 
@@ -243,6 +245,8 @@ The table below contains some elements you can find in the generated AuditEvents
 | User Id                     | ``agent[:user].reference.identifier.value`` and ``agent[:user].userId.value``         | ``agent[:user].who.identifier.value``                                                 | ``agent[:user].who.identifier.value``                                                        |
 +-----------------------------+---------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+
 | Username                    | ``agent[:user].reference.display``                                                    | ``agent[:user].who.display``                                                          | ``agent[:user].who.display``                                                                 |
++-----------------------------+---------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+
+| Role                        | (not generated)                                                                       | ``agent[:user].role``                                                                 | ``agent[:user].role``                                                                        |
 +-----------------------------+---------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+
 | Path                        | ``entity[:query].detail[0].value``                                                    | ``entity[:query].detail[0].valueString``                                              | ``entity[:query].detail[0].valueString``                                                     |
 +-----------------------------+---------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+

@@ -162,7 +162,7 @@ All ids in the example are ``restricted-client``. The AccessPolicyDefinition and
 
 .. note::
 
-    Requests on the :ref:`administration_api` are not subject to SMART on FHIR authorization, so keep that endpoint reachable by administrators only, for example with the ``Administration.AllowedNetworks`` setting. Resource types that live in the administration database (for example ``AccessPolicyDefinition``, ``StructureDefinition`` and ``Subscription``) are therefore not subject to the resource type restrictions of an AccessPolicyDefinition. The restrictions in this example apply to the resources on the main endpoint.
+    Requests on the :ref:`administration_api` are not subject to SMART on FHIR authorization, so keep that endpoint reachable by administrators only, for example with the ``Administration.AllowedNetworks`` setting. Resources that you create on the administration endpoint (for example ``AccessPolicyDefinition`` and ``StructureDefinition``) are therefore not subject to the resource type restrictions of an AccessPolicyDefinition. The restrictions in this example apply to the resources on the main endpoint.
 
 1. Add the ``fhirUser`` claim to the token of the backend client
 

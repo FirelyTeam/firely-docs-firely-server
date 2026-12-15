@@ -59,16 +59,17 @@ Versioned update with If-Match
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 An update, a conditional update or a patch can be made conditional on the current version of the resource, as described in `Managing Resource Contention <http://hl7.org/fhir/R4/http.html#concurrency>`_.
-Send the version that you expect to be current in the ``If-Match`` header, in the weak ETag format that Firely Server returns in the ``ETag`` header::
+Send the version that you expect to be current in the ``If-Match`` header. The value is ``*``, or one or more ETags, separated by commas, each in the form ``W/"<versionId>"`` or ``"<versionId>"``, such as::
 
   If-Match: W/"<versionId>"
 
 In a batch or transaction, use ``entry.request.ifMatch`` for the same purpose, see :ref:`restful_crud_conditional_headers`.
 
-* If the version in ``If-Match`` is the current version of the resource, the update is performed.
+* If the current version of the resource is one of the versions in ``If-Match``, the update is performed.
 * If it is not, Firely Server rejects the request with ``HTTP 409 Conflict``. Note that the FHIR specification asks for ``412 Precondition Failed`` here.
+* A deleted resource counts as absent. ``If-Match: *``, or an ``If-Match`` that names the version id of the delete, is rejected with ``409 Conflict``, and the resource stays deleted.
 * If no resource exists with the given id, Firely Server also returns ``409 Conflict``, and does not create the resource, even when create-on-update is enabled.
-* A value that is not in the weak ETag format ``W/"<versionId>"`` never matches, so the request is rejected with ``409 Conflict``.
+* A value that is not ``*`` or one or more ETags of the form above is rejected with ``HTTP 400 Bad Request``.
 
 .. _restful_crud_versioned_delete:
 
@@ -76,12 +77,24 @@ Versioned delete with If-Match
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 A delete or a conditional delete can be made conditional on the current version of the resource in the same way.
-Send the version that you expect to be current in the ``If-Match`` header, in the weak ETag format that Firely Server returns in the ``ETag`` header, or in ``entry.request.ifMatch`` of a batch or transaction entry, see :ref:`restful_crud_conditional_headers`.
+Send the version that you expect to be current in the ``If-Match`` header, as described above, or in ``entry.request.ifMatch`` of a batch or transaction entry, see :ref:`restful_crud_conditional_headers`.
 
-* If the version in ``If-Match`` is the current version of the resource, the resource is deleted.
+* If the current version of the resource is one of the versions in ``If-Match``, the resource is deleted.
 * If it is not, Firely Server rejects the request with ``HTTP 412 Precondition Failed`` and deletes nothing. This is also the case when no resource exists with the given id, or when the search criteria of a conditional delete match no resource.
 * A conditional delete whose search criteria match more than one resource is rejected with ``HTTP 412 Precondition Failed``, also when ``ConditionalDeleteType`` is ``Multiple``.
-* An ``If-Match`` value that does not hold one or more ETags of the form ``W/"<versionId>"``, or ``*``, is rejected with ``HTTP 400 Bad Request``.
+* A value that is not ``*`` or one or more ETags of the form ``W/"<versionId>"`` or ``"<versionId>"`` is rejected with ``HTTP 400 Bad Request``.
+
+.. _restful_crud_versioned_create:
+
+Versioned update with If-None-Match
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A ``PUT [type]/[id]``, or a PUT entry of a batch or transaction, can be made conditional with the ``If-None-Match`` header, or ``entry.request.ifNoneMatch``, see :ref:`restful_crud_conditional_headers`.
+
+* ``If-None-Match: *`` creates the resource only when it does not exist yet. If the resource already exists, Firely Server rejects the request with ``HTTP 412 Precondition Failed`` and does not update it.
+* A list of ETags, such as ``W/"1", W/"2"``, rejects the request with ``412 Precondition Failed`` when the current version of the resource is one of them.
+* A deleted resource counts as absent, so ``If-None-Match`` never blocks the update of one.
+* A value that is not ``*`` or one or more ETags is rejected with ``HTTP 400 Bad Request``.
 
 .. _restful_crud_conditional_headers:
 
@@ -105,7 +118,7 @@ Firely Server supports these conditional request headers. In a batch or transact
      - Makes an update, a conditional update or a patch conditional on the current version of the resource, see :ref:`restful_crud_versioned_update`. Makes a delete or a conditional delete conditional on the current version of the resource, see :ref:`restful_crud_versioned_delete`.
    * - ``If-None-Match``
      - ``ifNoneMatch``
-     - Makes a read conditional. The value is one or more ETags, separated by commas, such as ``W/"3"``. If the current version of the resource is one of them, Firely Server returns ``304 Not Modified`` without the resource. A value that is not a correctly formed ETag is rejected with ``400 Bad Request``.
+     - Makes a read conditional. The value is ``*``, or one or more ETags, separated by commas, such as ``W/"3"``. If the current version of the resource is one of them, or it is ``*`` and the resource exists, Firely Server returns ``304 Not Modified`` without the resource. A deleted resource counts as absent, so it answers ``410 Gone`` instead, also when its version matches ``If-None-Match``. A value that is not ``*`` or a correctly formed ETag is rejected with ``400 Bad Request``. On a ``PUT [type]/[id]``, makes the update conditional instead, see :ref:`restful_crud_versioned_create`.
    * - ``If-Modified-Since``
      - ``ifModifiedSince``
      - Makes a read conditional. The value is an HTTP date, such as ``Wed, 21 Oct 2026 07:28:00 GMT``. If the resource was not changed after that moment, Firely Server returns ``304 Not Modified`` without the resource. A value that is not an HTTP date is rejected with ``400 Bad Request``. In a bundle entry, ``ifModifiedSince`` is a FHIR ``instant``, such as ``2026-10-21T07:28:00Z``.
@@ -117,7 +130,7 @@ Response headers
 
 When a response contains a single resource, for example the response to a read, create, update or patch, Firely Server includes these headers:
 
-* ``ETag``: the version of the resource, as a weak ETag: ``W/"<versionId>"``. Use this value in the ``If-Match`` header of a versioned update or delete.
+* ``ETag``: the version of the resource, as a weak ETag: ``W/"<versionId>"``. Use this value in the ``If-Match`` header of a versioned update or delete, or in the ``If-None-Match`` header of a versioned update, see :ref:`restful_crud_versioned_create`.
 * ``Last-Modified``: the ``meta.lastUpdated`` of the resource, as an HTTP date.
 
 These headers are also sent when the resource is not returned in the body because the request has a ``Prefer: return=minimal`` or ``Prefer: return=OperationOutcome`` header.

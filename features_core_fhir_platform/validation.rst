@@ -424,6 +424,7 @@ If validation is set to ``Full`` the following validation rules will be checked 
 |                                | repeating questions, maxLength/minLength/minValue/maxValue/        |
 |                                | maxDecimalPlaces/regex constraints, and targetConstraint           |
 |                                | extensions. Warns on retired Questionnaire usage                   |
+|                                | Also warns when an item's text differs from the Questionnaire      |
 +--------------------------------+--------------------------------------------------------------------+
 | MinLengthValidator             | Enforces minimum string length constraints (used by                |
 |                                | QuestionnaireResponseValidator when minLength extension is         |
@@ -520,7 +521,8 @@ Fields:
 - ``filter-type``: One of the following:
 
   - ``code`` – Match on the validation issue code (e.g., ``6007``)
-  - ``message`` – Match on the human-readable issue text
+  - ``message`` – Match on the human-readable issue text. Matches the start of the message, unless ``match-value``
+    starts with ``^``, in which case it is a regular expression matched against the message.
   - ``location`` – Match on the issue's path found in the ``expression`` field of the validation ``OperationOutcome``; this uses a prefix match (``startswith``), and you can use an asterisk (``*``) suffix to include child elements.
 - ``match-value``: The value to match for the selected filter
 - ``severity``: The new severity value to apply. Must be one of:
@@ -554,7 +556,8 @@ Fields:
 - ``filter-type``: One of the following:
 
   - ``code`` – Match on the validation issue code (e.g., ``8000``)
-  - ``message`` – Match on the issue’s text exactly
+  - ``message`` – Match on the start of the issue's text, unless ``match-value`` starts with ``^``, in which case it
+    is a regular expression matched against the message.
   - ``location`` – Match on the issue's path found in the ``expression`` field of the validation ``OperationOutcome``; uses a **prefix match**, and may include an asterisk (``*``) to match children
 - ``match-value``: The value to compare for filtering
 

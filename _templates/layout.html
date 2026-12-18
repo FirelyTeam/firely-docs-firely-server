@@ -66,3 +66,9 @@
     });
 </script>
 {% endblock %}
+
+{% block extrahead %}
+{{ super() }}
+<!-- Umami analytics (cookieless). Only counts visits on docs.fire.ly, not local builds or PR previews. -->
+<script defer src="https://cloud.umami.is/script.js" data-website-id="0599c7b5-ac28-42f9-896f-b0e6f2226291" data-domains="docs.fire.ly"></script>
+{% endblock %}

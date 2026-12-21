@@ -463,6 +463,8 @@ For those code systems it is preferred over the local and remote terminology ser
 
 ``ValueSet/$validate-code`` is handled by delegation. This includes the code checks of resource validation, which use ``ValueSet/$validate-code``. Firely Server looks for a terminology service that supports all three CodeSystem operations above for the code system of the code: first the CAR terminology service, then the local and remote services in their configured order. If it finds one, Firely Server reads the ValueSet itself, including filters such as ``is-a`` and ``descendent-of``, and answers the request with ``CodeSystem/$validate-code``, ``CodeSystem/$lookup`` and ``CodeSystem/$subsumes`` calls to that service. So a ValueSet defined on SNOMED CT (US Edition), LOINC or ICD-10-CM can be validated locally, as long as the ValueSet itself is available to Firely Server.
 
+Firely Server caches the result of each delegated ``ValueSet/$validate-code`` call in memory, using the :ref:`ConformanceCache <configure_cache>` settings. The cache is cleared when a conformance resource changes in the Administration database. A request with ``tx-resource`` parameters is not cached.
+
 Firely Server uses the regular routing for ``ValueSet/$validate-code`` instead, when:
 
 * no terminology service supports all three CodeSystem operations for the code system;

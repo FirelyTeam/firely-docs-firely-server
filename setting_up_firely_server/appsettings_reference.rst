@@ -259,12 +259,14 @@ Cache of Conformance Resources
     "SlidingExpirationSeconds": 3600
    }
 
-Firely Server caches StructureDefinitions and other conformance resources that are needed for (de)serialization and validation in memory.
+Firely Server caches StructureDefinitions and other conformance resources that are needed for (de)serialization and validation in memory. These settings also apply to the cache of the ``ValueSet/$validate-code`` results that :ref:`Advanced Terminology <feature_advanced_terminology>` computes by delegation.
 
 * ``MaxConformanceResources`` sets the maximum number of cached conformance resources. If more entries are added, the least recently used entries are discarded.
 * ``SlidingExpirationSeconds`` sets the sliding expiration time for cached conformance resources. Every read resets the timer. Increase this value when dependent resources (for example CQL libraries and their dependencies) are compiled or resolved over a longer period.
 
 If you frequently encounter a delay when requesting less used resource types, a larger value for these settings may help. If you are very restricted on memory, lower ``MaxConformanceResources``.
+
+Set either setting to 0 to turn these caches off; Firely Server logs a warning that performance is lower. A negative value stops Firely Server at startup, with an error that names the setting.
 
 
 .. _bundle_options:

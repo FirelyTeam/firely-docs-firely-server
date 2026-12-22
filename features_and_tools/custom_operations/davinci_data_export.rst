@@ -405,7 +405,9 @@ Since all other access is denied, the client will also have to be granted read a
 
 .. note::
 
-  ``$davinci-data-export`` refuses the export with ``501 Not Implemented`` when a read scope for one of the exported resource types (``Group``, ``Patient``, ``Coverage`` and the other ATR types, and ``Consent``) is restricted with search parameters, whether that restriction comes from the access token itself or from the client's AccessPolicy, such as this AccessPolicyDefinition. Grant these types with plain ``system/<Type>.rs`` scopes, without search parameters.
+  ``$davinci-data-export`` refuses the export with ``501 Not Implemented`` when a read scope for one of the exported resource types other than ``Group`` (``Patient``, ``Coverage`` and the other ATR types, and ``Consent``) is restricted with search parameters, whether that restriction comes from the access token itself or from the client's AccessPolicy, such as this AccessPolicyDefinition. Grant these types with plain ``system/<Type>.rs`` scopes, without search parameters.
+
+  A read scope on ``Group`` may have search parameters. Use this to limit a client to its own attribution list, by any search parameter that selects it, such as ``system/Group.rs?_id=example-group`` or ``system/Group.rs?identifier=http://hl7.org/fhir/sid/us-npi|1234567890``. The client can then export only the Groups that the scope selects. For any other Group, the export is refused with ``404 Not Found``.
 
 As you can see, only the most necessary resource types are allowed here. If you would like to allow the client to receive additional resource types (as used in the _type parameter for the export), add them to the 'restriction' array.
 

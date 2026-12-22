@@ -41,7 +41,7 @@ In both cases:
 
 *   Firely Server creates its tables in the database schema ``vonk``, for both the Firely Server database and the Administration database. The schema name cannot be changed.
 
-*   Find the section called ``PipelineOptions``. Make sure it contains the SQL repository in the root path for Firely Server Data. For Firely Server versions older than 4.3.0 use ``Vonk.Repository.Sql.SqlVonkConfiguration``. For Firely Server v4.3.0 and above use ``Vonk.Repository.Sql.Raw.KSearchConfiguration``::
+*   Find the section called ``PipelineOptions``. Make sure it contains the SQL repository in the root path for Firely Server Data. For Firely Server versions older than 4.3.0 use ``Vonk.Repository.Sql.SqlVonkConfiguration``. For Firely Server v4.3.0 and above use ``Vonk.Repository.Sql.Raw.KSearchConfiguration``. ``Vonk.Repository.Sql.SqlVonkConfiguration`` and ``Vonk.Repository.Sql.SqlAdministrationConfiguration`` are deprecated: Firely Server logs a warning at startup when a pipeline branch uses one of them without the matching ``Vonk.Repository.Sql.Raw.KSearchConfiguration`` or ``Vonk.Repository.Sql.Raw.KAdminSearchConfiguration``, and removes them in Firely Server 7::
 
         "PipelineOptions" : 
         {

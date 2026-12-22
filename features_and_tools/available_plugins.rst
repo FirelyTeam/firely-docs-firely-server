@@ -1045,13 +1045,13 @@ Repository implementations
 :Configuration: ``Vonk.Repository.Sql.SqlVonkConfiguration``
 :License token: http://fire.ly/vonk/plugins/repository/sql-server
 :Order: 220
-:Description: Implements a repository in SQL Server that fully supports all of the capabilities of Firely Server. Replaced by ``Vonk.Repository.Sql.Raw.KSearchConfiguration``.
+:Description: Implements a repository in SQL Server that fully supports all of the capabilities of Firely Server. Replaced by ``Vonk.Repository.Sql.Raw.KSearchConfiguration``. Deprecated: Firely Server logs a warning at startup when a pipeline branch uses this configuration, and removes it in Firely Server 7.
 
 :Name: SQL Server Administration Repository (Legacy Implementation)
 :Configuration: ``Vonk.Repository.Sql.SqlAdministrationConfiguration``
 :License token: http://fire.ly/vonk/plugins/repository/sql-server
 :Order: 221
-:Description: Implements a repository in SQL Server for the Administration API. Replaced by ``Vonk.Repository.Sql.Raw.KAdminSearchConfiguration``.
+:Description: Implements a repository in SQL Server for the Administration API. Replaced by ``Vonk.Repository.Sql.Raw.KAdminSearchConfiguration``. Deprecated: Firely Server logs a warning at startup when a pipeline branch uses this configuration, and removes it in Firely Server 7.
 
 :Name: SQL Server Task Repository
 :Configuration: ``Vonk.Repository.Sql.SqlTaskConfiguration``

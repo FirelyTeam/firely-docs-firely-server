@@ -36,6 +36,18 @@ internal sealed partial class RepresentativeAuthorizations(ISearchRepository sea
     /// </summary>
     private const string PrivacyScope = "patient-privacy";
 
+    /// <summary>
+    /// The code system of <c>Consent.provision.action</c> in FHIR R4 and R5.
+    /// </summary>
+    private const string ConsentActionSystem = "http://terminology.hl7.org/CodeSystem/consentaction";
+
+    /// <summary>
+    /// The action of a provision that discloses the patient's record to its actors.
+    /// </summary>
+    private const string DiscloseAction = "disclose";
+
+    private const string ActionElement = "action";
+
     private const int MaxResults = 50;
 
     private enum ConsentDecision
@@ -190,6 +202,7 @@ internal sealed partial class RepresentativeAuthorizations(ISearchRepository sea
     /// A Consent that denies overrules every Consent that permits. So a patient can withdraw an authorization with a second Consent.
     /// This example does not evaluate nested provisions: a provision that has them authorizes nobody.
     /// A provision that permits only some actions, purposes or data authorizes nobody either, because the token gives access to the whole record.
+    /// A provision whose only action is <c>disclose</c> of <c>http://terminology.hl7.org/CodeSystem/consentaction</c> permits the whole record.
     /// A Consent is optional for Firely Auth. When you do not create Consent resources, decide the authorization here in another way,
     /// and return a <see cref="RepresentativeAuthorization"/> without a Consent.
     /// </remarks>
@@ -239,7 +252,7 @@ internal sealed partial class RepresentativeAuthorizations(ISearchRepository sea
 
     // The elements of Consent.provision in R4 and R5 that narrow what is permitted
     private static readonly string[] RestrictingProvisionElements =
-        ["action", "securityLabel", "purpose", "class", "code", "dataPeriod", "data", "documentType", "resourceType", "expression"];
+        [ActionElement, "securityLabel", "purpose", "class", "code", "dataPeriod", "data", "documentType", "resourceType", "expression"];
 
     private ConsentDecision DecideR4(IResource consent, string relatedPersonId, Uri serverBase, DateTimeOffset now)
     {
@@ -287,6 +300,7 @@ internal sealed partial class RepresentativeAuthorizations(ISearchRepository sea
     /// Returns whether the provision permits everything in the patient's record.
     /// A token for the representative gives access to the whole record, so a provision that permits only some actions, purposes or data authorizes nobody.
     /// So does a provision with nested provisions, which this example does not evaluate.
+    /// A provision whose only action is <c>disclose</c> permits the whole record.
     /// </summary>
     private bool IsUnrestricted(IResource consent, ISourceNode provision)
     {
@@ -296,7 +310,7 @@ internal sealed partial class RepresentativeAuthorizations(ISearchRepository sea
             return false;
         }
 
-        if (RestrictingProvisionElements.FirstOrDefault(e => provision.Children(e).Any()) is { } restriction)
+        if (RestrictingProvisionElements.FirstOrDefault(e => provision.Children(e).Any() && !(e == ActionElement && IsDiscloseOnly(provision))) is { } restriction)
         {
             logger.LogWarning("Consent/{ConsentId} restricts its provision with '{Element}', which a token for the whole record cannot enforce. It does not authorize anyone",
                 consent.Id, restriction);
@@ -305,6 +319,13 @@ internal sealed partial class RepresentativeAuthorizations(ISearchRepository sea
 
         return true;
     }
+
+    /// <summary>
+    /// Returns whether every action of the provision is coded, and with the code <c>disclose</c> of <c>http://terminology.hl7.org/CodeSystem/consentaction</c> only.
+    /// </summary>
+    private static bool IsDiscloseOnly(ISourceNode provision) =>
+        provision.Children(ActionElement).All(a => a.Children("coding").ToList() is [_, ..] codings &&
+            codings.All(c => c.ChildString("system") == ConsentActionSystem && c.ChildString("code") == DiscloseAction));
 
     private static bool IsActor(ISourceNode provision, string relatedPersonId, Uri serverBase) =>
         provision.Children("actor").Any(a => IsReferenceTo(a.Child("reference"), RelatedPersonReference(), relatedPersonId, serverBase));

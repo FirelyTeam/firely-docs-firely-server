@@ -374,10 +374,12 @@ will result in a ``403 Forbidden`` http error code, as it is not allowed to retr
 
 
 .. warning::
-  BDE currently only works in combination with SMART v1, the extended functionality that is offered by SMART v2 is not supported. This means that even though you could use v2 like scopes such as ``system/*.rs``, extended scopes including search modifiers and filters will not work.
+  BDE currently only works in combination with SMART v1, the extended functionality that is offered by SMART v2 is not supported. This means that even though you could use v2 like scopes such as ``system/*.rs``, extended scopes including search modifiers and filters will not work, except on ``Group`` as described below.
 
 .. warning::
   ``$export`` (system, Patient and Group level) refuses the export kick-off with ``501 Not Implemented`` when a system-level read scope for one of the exported resource types is restricted with search parameters (for example ``system/Patient.rs?gender=female``), whether that restriction comes from the access token itself or from the client's AccessPolicy. Grant export clients system-level read scopes without search parameters for the exported types.
+
+  ``Group`` is an exception, in a Group level export only: a read scope on ``Group`` may have search parameters, such as ``system/Group.rs?_id=example-group`` or ``system/Group.rs?identifier=http://hl7.org/fhir/sid/us-npi|1234567890``. The client can then export only the Groups that the scope selects. For any other Group, the export is refused with ``404 Not Found``. A system or Patient level export that includes ``Group`` is still refused with ``501 Not Implemented``.
 
 .. _feature_bulkdataexport_facade:
 

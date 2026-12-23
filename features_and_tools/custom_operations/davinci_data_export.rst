@@ -383,23 +383,23 @@ In order to restrict a client to only these operations, the SMART security token
 * The client uses the ``client_credentials`` flow.
 * fhirUser = { a reference to a Device resource representing the client }
 
-Since all other access is denied, the client will also have to be granted read access to the resources, used in these operations. This can be done using an AccessPolicy, referencing an AccessPolicyDefinition (see :ref:`feature_accesscontrol_permissions`)
+Since all other access is denied, the client will also have to be granted read access to the resources, used in these operations. This can be done using an AccessPolicy, referencing an AccessPolicyDefinition (see :ref:`feature_accesscontrol_permissions`). The example below also limits the client to its own attribution list: the scope on ``Group`` selects the Group by the NPI of the provider. Because of that, each client needs its own AccessPolicyDefinition.
 
 .. code-block:: http
 
-   	PUT [firely-server-base]/administration/AccessPolicyDefinition/AtrClientGroups HTTP/1.1
+   	PUT [firely-server-base]/administration/AccessPolicyDefinition/AtrClientAbc HTTP/1.1
    	Content-Type: application/fhir+json
 
 .. code-block:: json
 
 	{
   		"resourceType": "AccessPolicyDefinition",
-  		"id": "AtrClientGroups",
-  		"url": "[firely-server-base]/administration/AccessPolicyDefinition/AtrClientGroups",
+  		"id": "AtrClientAbc",
+  		"url": "[firely-server-base]/administration/AccessPolicyDefinition/AtrClientAbc",
   		"status": "active",
   		"policy": [{
     		"type": { "coding": [{ "code": "smart-v2" }] },
-    		"restriction": ["system/Group.rs", "system/Consent.rs", "system/Coverage.rs", "system/Patient.rs"]
+    		"restriction": ["system/Group.rs?identifier=http://hl7.org/fhir/sid/us-npi|1234567890", "system/Consent.rs", "system/Coverage.rs", "system/Patient.rs"]
   		}]
 	}
 
@@ -407,7 +407,7 @@ Since all other access is denied, the client will also have to be granted read a
 
   ``$davinci-data-export`` refuses the export with ``501 Not Implemented`` when a read scope for one of the exported resource types other than ``Group`` (``Patient``, ``Coverage`` and the other ATR types, and ``Consent``) is restricted with search parameters, whether that restriction comes from the access token itself or from the client's AccessPolicy, such as this AccessPolicyDefinition. Grant these types with plain ``system/<Type>.rs`` scopes, without search parameters.
 
-  A read scope on ``Group`` may have search parameters. Use this to limit a client to its own attribution list, by any search parameter that selects it, such as ``system/Group.rs?_id=example-group`` or ``system/Group.rs?identifier=http://hl7.org/fhir/sid/us-npi|1234567890``. The client can then export only the Groups that the scope selects. For any other Group, the export is refused with ``404 Not Found``.
+  A read scope on ``Group`` may have search parameters, as in this example. Any search parameter that selects the attribution list can be used, such as ``system/Group.rs?_id=example-group``. The client can then export only the Groups that the scope selects. For any other Group, the export is refused with ``404 Not Found``.
 
 As you can see, only the most necessary resource types are allowed here. If you would like to allow the client to receive additional resource types (as used in the _type parameter for the export), add them to the 'restriction' array.
 
@@ -422,6 +422,6 @@ As you can see, only the most necessary resource types are allowed here. If you 
   		"resourceType": "AccessPolicy",
   		"id": "atr-client-abc",
   		"subject": [{ "reference": "[the fhirUser in the token]" }],
-  		"instantiatesCanonical": ["[firely-server-base]/administration/AccessPolicyDefinition/AtrClientGroups"]
+  		"instantiatesCanonical": ["[firely-server-base]/administration/AccessPolicyDefinition/AtrClientAbc"]
 	}
 

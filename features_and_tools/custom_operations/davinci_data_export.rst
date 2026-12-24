@@ -235,7 +235,7 @@ The export excludes patients that have opted out, as described in :ref:`davinci_
 
 .. note::
 
-	The ``decision`` and ``DaVinci-pdex-provider-access-use-case`` search parameters are deprecated and will be removed in a future version. Both keep working when loaded, and the export logs a warning for each. Use the PDex ``provision-type`` search parameter instead of ``decision``, and the ``provider-access`` category instead of the root extension.
+	The ``decision`` and ``DaVinci-pdex-provider-access-use-case`` search parameters are deprecated and will be removed in a future version. Both keep working when loaded, and the export logs a warning for each. Use the PDex ``provision-type`` search parameter instead of ``decision``, and the ``provider-access`` category instead of the ``pdex-provider-access-use-case`` extension.
 
 	``$davinci-data-export`` answers ``501 Not Implemented`` when the ``category`` search parameter of Consent is not supported, or when Provider Access Consents exist but none of them is indexed for ``Consent.provision.type``.
 
@@ -251,8 +251,12 @@ A patient opts out of Provider Access with a Provider Access Consent (`PDex Prov
 Firely Server recognises a Provider Access Consent by any of these:
 
 * the category ``http://hl7.org/fhir/us/davinci-pdex/CodeSystem/pdex-consent-api-purpose|provider-access``, as PDex 2.2.0 requires;
-* the profile ``http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-provider-consent`` in ``meta.profile``, unless the deprecated root extension ``pdex-provider-access-use-case`` is set to ``false``;
-* the deprecated root extension ``pdex-provider-access-use-case`` set to ``true``.
+* the profile ``http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-provider-consent`` in ``meta.profile``, unless the deprecated extension ``pdex-provider-access-use-case`` is set to ``false``;
+* the deprecated extension ``pdex-provider-access-use-case`` set to ``true``.
+
+Firely Server reads the ``pdex-provider-access-use-case`` extension through the ``DaVinci-pdex-provider-access-use-case`` search parameter, if you loaded one. The search parameter decides where the extension is read. PDex 2.2.0 places the extension on ``Consent.provision.action``.
+
+The category wins over the extension. A deny Consent with the ``provider-access`` category is an opt-out, also when its ``pdex-provider-access-use-case`` extension is set to ``false``. Every Consent that conforms to the PDex 2.2.0 profile has this category.
 
 **Opting out of every provider.** A deny Consent that names no provider excludes the patient from the export of every Group. So does a deny Consent whose named providers identify none of the current Groups in the tenant of the export. With virtual tenants, a Group in another tenant does not count.
 

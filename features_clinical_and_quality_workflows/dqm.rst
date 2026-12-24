@@ -153,6 +153,7 @@ Second, add the following entries to the ``Operations`` section of ``appsettings
        "Name": "$evaluate",
        "Level": [ "Type", "Instance" ],
        "Enabled": true,
+       "OperationScope": "http://hl7.org/fhir/uv/cql/OperationDefinition/cql-library-evaluate",
        "RequireAuthorization": "WhenAuthEnabled",
        "RequireTenant": "WhenTenancyEnabled"
      },
@@ -160,6 +161,7 @@ Second, add the following entries to the ``Operations`` section of ``appsettings
        "Name": "$evaluate-measure",
        "Level": [ "Type", "Instance" ],
        "Enabled": true,
+       "OperationScope": "http://hl7.org/fhir/OperationDefinition/Measure-evaluate-measure",
        "RequireAuthorization": "WhenAuthEnabled",
        "RequireTenant": "WhenTenancyEnabled"
      },
@@ -167,6 +169,7 @@ Second, add the following entries to the ``Operations`` section of ``appsettings
        "Name": "$cql",
        "Level": [ "System" ],
        "Enabled": true,
+       "OperationScope": "http://hl7.org/fhir/uv/cql/OperationDefinition/cql-cql",
        "RequireAuthorization": "WhenAuthEnabled",
        "RequireTenant": "WhenTenancyEnabled"
      },
@@ -174,12 +177,22 @@ Second, add the following entries to the ``Operations`` section of ``appsettings
        "Name": "$data-requirements",
        "Level": [ "Type", "Instance" ],
        "Enabled": true,
+       "OperationScope": "http://hl7.org/fhir/uv/crmi/OperationDefinition/crmi-data-requirements",
        "RequireAuthorization": "WhenAuthEnabled",
        "RequireTenant": "WhenTenancyEnabled"
      }
    }
 
 For a full description of each ``Operations`` property, see :ref:`fs_settings_reference`.
+
+The ``OperationScope`` setting in this example is optional. We suggest that you set it.
+It takes effect when :ref:`SMART on FHIR authorization <feature_accesscontrol>` is enabled.
+A client can then call the operation only if its access token has this operation scope.
+Without an ``OperationScope``, every client with a valid access token can call the operation.
+The operation scope of an operation is the URL of that operation, as for every operation in Firely Server.
+
+The dQM operations ignore the resource scopes of the access token when they read data.
+Read :ref:`feature_qualitymeasures_authorization` before you give a client access.
 
 ----
 

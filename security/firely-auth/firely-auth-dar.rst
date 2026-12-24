@@ -104,6 +104,8 @@ The selection page
 - Disclaimers are agreed once for each person the user acts for.
 - A request with ``prompt=none`` cannot show the page. Keep a representative signed in with refresh tokens, not with silent renewal.
 
+.. _firely_auth_dar_allowed_scopes:
+
 Allowed scopes
 ^^^^^^^^^^^^^^
 

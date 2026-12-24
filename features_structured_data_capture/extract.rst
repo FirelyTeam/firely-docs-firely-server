@@ -217,6 +217,8 @@ Firely Server supports these extensions:
      - In a template. Its expression gives the value of the element it is on. An expression that returns nothing removes the element. One that returns several results repeats the element if it can repeat. On an element that holds one value, the first result is used, with a warning.
 
        The value must be a FHIRPath expression as a string. On an element, the first ``sdc-questionnaire-templateExtractContext`` and the first ``sdc-questionnaire-templateExtractValue`` are applied. Further ones of the same kind are removed without a warning. An extraction extension on the ``id`` of the template's root is removed, with a warning: use the ``resourceId`` sub-extension to set the id.
+
+       On the ``reference`` of a Reference, the template needs a value next to the extension. See `References in a template`_.
    * - ``sdc-questionnaire-extractAllocateId``
      - ✅
      - Allocates a ``urn:uuid:`` in a variable, so that extracted resources can refer to each other.
@@ -229,6 +231,32 @@ The expressions must be FHIRPath (``text/fhirpath``). An expression in another l
 Extraction uses the answers as they are in the QuestionnaireResponse. ``enableWhen`` is not evaluated, so the answers to an item that ``enableWhen`` would disable are extracted as well. Modular Questionnaires are not assembled, so a ``sdc-questionnaire-templateExtract`` in a sub-questionnaire is not used. The ``meta`` and the ``text`` of a template are copied as they are, so the narrative does not show the answers.
 
 With ``sdc-questionnaire-templateExtract``, every entry gets a ``urn:uuid:`` as its ``fullUrl``, unless the ``fullUrl`` sub-extension gives it another one. So the references between the extracted resources are resolved when the Bundle is processed as a transaction.
+
+References in a template
+""""""""""""""""""""""""
+
+When you put an ``sdc-questionnaire-templateExtractValue`` on the ``reference`` of a Reference, also give ``reference`` a placeholder value, such as ``Patient/placeholder``:
+
+.. code-block:: json
+
+   "subject": {
+     "reference": "Patient/placeholder",
+     "_reference": {
+       "extension": [
+         {
+           "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-templateExtractValue",
+           "valueString": "%resource.subject.reference"
+         }
+       ]
+     }
+   }
+
+Without the placeholder, validation of the template fails on the FHIR constraint ``ref-1``, with the message *SHALL have a contained resource if a local reference is provided*. The template does not contain a local reference, but ``ref-1`` needs a value to check, and ``_reference`` with only an extension has none. The consequence depends on where the Questionnaire is validated:
+
+* When you store the Questionnaire and Firely Server validates it at the ``Full`` level, the request is rejected with HTTP 400.
+* When you send the Questionnaire in the ``questionnaire`` parameter of ``$extract``, the failure is reported as a warning.
+
+The placeholder does not end up in the extracted resource. The result of the expression replaces it, and it is removed when the expression returns nothing. Do not start the placeholder with ``#``: that makes it a local reference, which must refer to a contained resource. The SDC implementation guide asks for such a value too, in its section on `template-based extraction <https://hl7.org/fhir/uv/sdc/extraction.html#template-extract>`_.
 
 Checks on the extracted resources
 """""""""""""""""""""""""""""""""

@@ -43,6 +43,65 @@ See :ref:`feature_data_requirements` for details.
 
 ----
 
+.. _feature_qualitymeasures_authorization:
+
+Authorization
+-------------
+
+.. warning::
+
+   The dQM operations read the data they need from Firely Server without the restrictions of the access token.
+   They do not apply the SMART on FHIR resource scopes of the token (``patient/``, ``user/`` or ``system/``), an
+   :ref:`AccessPolicy <feature_accesscontrol_permissions>`, or the patient launch context. Whatever a ``Library`` reads
+   can reach the client in the result, as a boolean, a number or a list of resources. Give access to these operations
+   only to clients that may read all data.
+
+Firely Server does not support authorization of the dQM operations per patient, per user or per resource type. With
+:ref:`SMART on FHIR authorization <feature_accesscontrol>` enabled, access is decided for the operation as a whole,
+by the ``OperationScope`` of the operation in the ``Operations`` section of the :ref:`appsettings <disable_interactions>`:
+
+* With an ``OperationScope``, a client needs that scope in its access token to call the operation. A token without it is
+  refused with ``403 Forbidden``. The operation scope is enough: the client needs no read scopes on the ``Measure``,
+  the ``Library`` or the data that is evaluated. This is the setup we suggest, and the example in :ref:`feature_qdm` uses it.
+* Without an ``OperationScope``, every client with a valid access token can call the operation, also a client whose
+  token only has ``patient/`` scopes for a single patient.
+
+Setting an ``OperationScope`` is optional. It applies to ``$cql``, ``Library/$evaluate``, ``Measure/$evaluate-measure``,
+``Library/$data-requirements`` and ``Measure/$data-requirements``. The ``$data-requirements`` entry in the ``Operations``
+section covers both data requirements operations.
+
+.. code-block:: json
+
+   "Operations": {
+     "$evaluate-measure": {
+       "Name": "$evaluate-measure",
+       "Level": [ "Type", "Instance" ],
+       "Enabled": true,
+       "OperationScope": "http://server.fire.ly/auth/scope/dqm-operation",
+       "RequireAuthorization": "WhenAuthEnabled",
+       "RequireTenant": "WhenTenancyEnabled"
+     }
+   }
+
+You can choose the value of the scope yourself, and use one scope for all dQM operations or a separate scope for each.
+In Firely Auth, add the scope to the ``AllowedOperationScopes`` of each client that may call the operation,
+see :ref:`firely_auth_settings_clients`.
+
+What still applies to a request with the operation scope:
+
+* The data that is evaluated is limited to the tenant of the request, with :ref:`virtual tenants <feature_multitenancy>`.
+* ``persist=true`` on ``Measure/$evaluate-measure`` stores the ``MeasureReport`` only if the token may write a
+  ``MeasureReport``, see :ref:`feature_measure_evaluate_persist`. For this, the client needs a write scope on
+  ``MeasureReport`` next to the operation scope.
+* With ``EnforceAccessPolicies`` enabled, a client whose ``fhirUser`` claim is a ``Device`` must be bound to at least one
+  AccessPolicy to use the operation scope, as it must be for system-level scopes. Without one, the request is refused
+  with ``401 Unauthorized``. The AccessPolicy does not limit the data that the operation reads.
+* Someone who acts for another person through Firely Auth cannot get an operation scope, see
+  :ref:`Allowed scopes <firely_auth_dar_allowed_scopes>`. With an ``OperationScope`` set, a representative cannot call
+  the operation.
+
+----
+
 .. _feature_library_evaluate:
 
 Library/$evaluate

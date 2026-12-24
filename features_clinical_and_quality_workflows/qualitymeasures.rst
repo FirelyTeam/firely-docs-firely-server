@@ -50,29 +50,32 @@ Authorization
 
 .. warning::
 
-   The dQM operations read the data they need from Firely Server without the restrictions of the access token.
-   They do not apply the SMART on FHIR resource scopes of the token (``patient/``, ``user/`` or ``system/``), an
-   :ref:`AccessPolicy <feature_accesscontrol_permissions>`, or the patient launch context. Whatever a ``Library`` reads
-   can reach the client in the result, as a boolean, a number or a list of resources. Give access to these operations
-   only to clients that may read all data.
+   The dQM operations are ``$cql``, ``Library/$evaluate``, ``Measure/$evaluate-measure``,
+   ``Library/$data-requirements`` and ``Measure/$data-requirements``.
+   They do not limit the data that they read to what the access token allows.
+   They ignore the SMART on FHIR resource scopes of the access token (``patient/``, ``user/`` and ``system/``),
+   every :ref:`AccessPolicy <feature_accesscontrol_permissions>` and the patient launch context.
+   The result can contain any data that a ``Library`` reads, as a boolean, a number or a list of resources.
+   Give access to these operations only to clients that may read all data.
 
 Firely Server does not support authorization of the dQM operations per patient, per user or per resource type.
 This is on purpose. A measure or a library gives a correct result only if it can read all data that its logic needs.
-If the authorization hid some resources from the evaluation, the result would be wrong without any sign of it:
-a patient could drop out of a numerator or a denominator because an ``Observation`` or an ``Encounter`` was hidden,
-and the ``MeasureReport`` would look complete. With
-:ref:`SMART on FHIR authorization <feature_accesscontrol>` enabled, access is decided for the operation as a whole,
-by the ``OperationScope`` of the operation in the ``Operations`` section of the :ref:`appsettings <disable_interactions>`:
+If authorization hid some resources from the evaluation, the result would be wrong, and nothing in the result would show it.
+For example, a patient could be missing from a numerator or a denominator because an ``Observation`` was hidden.
+The ``MeasureReport`` would still look complete.
 
-* With an ``OperationScope``, a client needs that scope in its access token to call the operation. A token without it is
-  refused with ``403 Forbidden``. The operation scope is enough: the client needs no read scopes on the ``Measure``,
-  the ``Library`` or the data that is evaluated. This is the setup we suggest, and the example in :ref:`feature_qdm` uses it.
-* Without an ``OperationScope``, every client with a valid access token can call the operation, also a client whose
-  token only has ``patient/`` scopes for a single patient.
+Access is therefore decided for each operation as a whole.
+With :ref:`SMART on FHIR authorization <feature_accesscontrol>` enabled, the ``OperationScope`` setting of the operation decides it.
+This setting is optional. You set it in the ``Operations`` section of the :ref:`appsettings <disable_interactions>`.
 
-Setting an ``OperationScope`` is optional. It applies to ``$cql``, ``Library/$evaluate``, ``Measure/$evaluate-measure``,
-``Library/$data-requirements`` and ``Measure/$data-requirements``. The ``$data-requirements`` entry in the ``Operations``
-section covers both data requirements operations.
+* With an ``OperationScope``, a client can call the operation only if its access token has that operation scope.
+  Firely Server refuses any other access token with ``403 Forbidden``.
+  The client needs no read scopes on the ``Measure``, the ``Library`` or the data that is evaluated.
+  We suggest this setup. The example in :ref:`feature_qdm` uses it.
+* Without an ``OperationScope``, every client with a valid access token can call the operation.
+  This includes a client whose access token has only ``patient/`` scopes for a single patient.
+
+The following entry sets the operation scope of ``Measure/$evaluate-measure``:
 
 .. code-block:: json
 
@@ -87,8 +90,8 @@ section covers both data requirements operations.
      }
    }
 
-The operation scope is a regular operation scope of Firely Server: each operation has its own scope, which is the URL
-of the operation.
+The operation scope of an operation is the URL of that operation, as for every operation in Firely Server.
+Use these values:
 
 .. list-table::
    :header-rows: 1
@@ -104,24 +107,27 @@ of the operation.
    * - ``$data-requirements``
      - ``http://hl7.org/fhir/uv/crmi/OperationDefinition/crmi-data-requirements``
 
-The ``$data-requirements`` entry has one scope, which guards both ``Library/$data-requirements`` and ``Measure/$data-requirements``.
-Its URL is the ``$data-requirements`` operation of the `Canonical Resource Management Infrastructure IG <https://hl7.org/fhir/uv/crmi/STU2/en/OperationDefinition-crmi-data-requirements.html>`_,
-which is defined for both resource types.
-In Firely Auth, add the scope to the ``AllowedOperationScopes`` of each client that may call the operation,
-see :ref:`firely_auth_settings_clients`.
+The ``$data-requirements`` entry has one operation scope.
+It applies to both ``Library/$data-requirements`` and ``Measure/$data-requirements``.
+The operation scope is the URL of the ``$data-requirements`` operation of the
+`Canonical Resource Management Infrastructure IG <https://hl7.org/fhir/uv/crmi/STU2/en/OperationDefinition-crmi-data-requirements.html>`_.
+That IG defines the operation for both resource types.
 
-What still applies to a request with the operation scope:
+In Firely Auth, add the operation scope to the ``AllowedOperationScopes`` of each client that may call the operation.
+See :ref:`firely_auth_settings_clients`.
 
-* The data that is evaluated is limited to the tenant of the request, with :ref:`virtual tenants <feature_multitenancy>`.
-* ``persist=true`` on ``Measure/$evaluate-measure`` stores the ``MeasureReport`` only if the token may write a
-  ``MeasureReport``, see :ref:`feature_measure_evaluate_persist`. For this, the client needs a write scope on
-  ``MeasureReport`` next to the operation scope.
+These rules apply in addition to the operation scope:
+
+* With :ref:`virtual tenants <feature_multitenancy>`, the operation evaluates only the data of the tenant of the request.
+* ``persist=true`` on ``Measure/$evaluate-measure`` needs a write scope on ``MeasureReport`` in addition to the operation scope.
+  Without that write scope, the ``MeasureReport`` is not stored. See :ref:`feature_measure_evaluate_persist`.
 * With ``EnforceAccessPolicies`` enabled, a client whose ``fhirUser`` claim is a ``Device`` must be bound to at least one
-  AccessPolicy to use the operation scope, as it must be for system-level scopes. Without one, the request is refused
-  with ``401 Unauthorized``. The AccessPolicy does not limit the data that the operation reads.
-* Someone who acts for another person through Firely Auth cannot get an operation scope, see
-  :ref:`Allowed scopes <firely_auth_dar_allowed_scopes>`. With an ``OperationScope`` set, a representative cannot call
-  the operation.
+  AccessPolicy to use an operation scope. The same rule applies to system-level scopes.
+  Without an AccessPolicy, the request is refused with ``401 Unauthorized``.
+  The AccessPolicy does not limit the data that the operation reads.
+* A representative is a user who acts for another person through Firely Auth.
+  A representative cannot get an operation scope, see :ref:`Allowed scopes <firely_auth_dar_allowed_scopes>`.
+  When an ``OperationScope`` is set, a representative therefore cannot call the operation.
 
 ----
 
@@ -1746,8 +1752,9 @@ the response has HTTP 403 — its body is still the ``MeasureReport``, not an
 
 The operation scope of ``$evaluate-measure`` does not cover this write. With
 :ref:`SMART on FHIR authorization <feature_accesscontrol>` enabled, a client that sends ``persist=true``
-needs a write scope on ``MeasureReport`` next to the operation scope, for example ``system/MeasureReport.c``.
-A token with only the operation scope gets the HTTP 403 described above. See :ref:`feature_qualitymeasures_authorization`.
+needs a write scope on ``MeasureReport`` in addition to the operation scope, for example ``system/MeasureReport.c``.
+An access token with only the operation scope gets the HTTP 403 response described above.
+See :ref:`feature_qualitymeasures_authorization`.
 
 When to use this operation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~

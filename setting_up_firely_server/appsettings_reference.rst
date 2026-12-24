@@ -610,10 +610,11 @@ The ``OperationScope`` property defines the required token scope for an operatio
 
 For example, if you configure an operation with ``"OperationScope": "http://server.fire.ly/auth/scope/erase-operation"``, then any access token used to access this operation must include the "http://server.fire.ly/auth/scope/erase-operation" scope.
 
-An operation scope decides only whether the client may call the operation. Whether the operation also applies the resource scopes
-of the token to the data that it reads depends on the operation. Read the documentation of the operation before you give a client
-its scope. For example, the dQM operations read all data that they need, whatever the resource scopes of the token are,
-see :ref:`feature_qualitymeasures_authorization`.
+An operation scope decides only whether a client may call the operation. It does not decide which data the operation reads.
+Some operations limit that data to the resource scopes of the access token. Other operations ignore the resource scopes.
+Read the documentation of an operation before you give a client its operation scope.
+For example, the dQM operations read all data that they need and ignore the resource scopes of the access token.
+See :ref:`feature_qualitymeasures_authorization`.
 
 **Network Protection Options**
 

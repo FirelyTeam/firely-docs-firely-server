@@ -185,11 +185,14 @@ Second, add the following entries to the ``Operations`` section of ``appsettings
 
 For a full description of each ``Operations`` property, see :ref:`fs_settings_reference`.
 
-The ``OperationScope`` in this example is optional, and we suggest that you set it. It takes effect when
-:ref:`SMART on FHIR authorization <feature_accesscontrol>` is enabled: a client then needs this scope in its access token
-to call the operation. As for every operation in Firely Server, the scope is the URL of the operation. Without an ``OperationScope``, every client with a
-valid access token can call the operations. The dQM operations do not apply the resource scopes of the token to the data
-that they read, so read :ref:`feature_qualitymeasures_authorization` before you give a client access.
+The ``OperationScope`` setting in this example is optional. We suggest that you set it.
+It takes effect when :ref:`SMART on FHIR authorization <feature_accesscontrol>` is enabled.
+A client can then call the operation only if its access token has this operation scope.
+Without an ``OperationScope``, every client with a valid access token can call the operation.
+The operation scope of an operation is the URL of that operation, as for every operation in Firely Server.
+
+The dQM operations ignore the resource scopes of the access token when they read data.
+Read :ref:`feature_qualitymeasures_authorization` before you give a client access.
 
 ----
 

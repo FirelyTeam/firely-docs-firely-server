@@ -98,9 +98,11 @@ of the operation.
    * - ``$cql``
      - ``http://hl7.org/fhir/uv/cql/OperationDefinition/cql-cql``
    * - ``$data-requirements``
-     - ``http://hl7.org/fhir/OperationDefinition/Library-data-requirements``
+     - ``http://hl7.org/fhir/uv/crmi/OperationDefinition/crmi-data-requirements``
 
 The ``$data-requirements`` entry has one scope, which guards both ``Library/$data-requirements`` and ``Measure/$data-requirements``.
+Its URL is the ``$data-requirements`` operation of the `Canonical Resource Management Infrastructure IG <https://hl7.org/fhir/uv/crmi/STU2/en/OperationDefinition-crmi-data-requirements.html>`_,
+which is defined for both resource types.
 In Firely Auth, add the scope to the ``AllowedOperationScopes`` of each client that may call the operation,
 see :ref:`firely_auth_settings_clients`.
 

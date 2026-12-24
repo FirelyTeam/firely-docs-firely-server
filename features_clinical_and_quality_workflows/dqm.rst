@@ -177,7 +177,7 @@ Second, add the following entries to the ``Operations`` section of ``appsettings
        "Name": "$data-requirements",
        "Level": [ "Type", "Instance" ],
        "Enabled": true,
-       "OperationScope": "http://hl7.org/fhir/OperationDefinition/Library-data-requirements",
+       "OperationScope": "http://hl7.org/fhir/uv/crmi/OperationDefinition/crmi-data-requirements",
        "RequireAuthorization": "WhenAuthEnabled",
        "RequireTenant": "WhenTenancyEnabled"
      }

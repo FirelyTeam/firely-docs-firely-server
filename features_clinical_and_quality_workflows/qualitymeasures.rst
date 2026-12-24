@@ -1738,6 +1738,11 @@ a create interaction. When the authorization denies it, the report is not stored
 the response has HTTP 403 — its body is still the ``MeasureReport``, not an
 ``OperationOutcome``.
 
+The operation scope of ``$evaluate-measure`` does not cover this write. With
+:ref:`SMART on FHIR authorization <feature_accesscontrol>` enabled, a client that sends ``persist=true``
+needs a write scope on ``MeasureReport`` next to the operation scope, for example ``system/MeasureReport.c``.
+A token with only the operation scope gets the HTTP 403 described above. See :ref:`feature_qualitymeasures_authorization`.
+
 When to use this operation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 

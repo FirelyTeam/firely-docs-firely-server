@@ -153,7 +153,7 @@ Second, add the following entries to the ``Operations`` section of ``appsettings
        "Name": "$evaluate",
        "Level": [ "Type", "Instance" ],
        "Enabled": true,
-       "OperationScope": "http://server.fire.ly/auth/scope/dqm-operation",
+       "OperationScope": "http://hl7.org/fhir/uv/cql/OperationDefinition/cql-library-evaluate",
        "RequireAuthorization": "WhenAuthEnabled",
        "RequireTenant": "WhenTenancyEnabled"
      },
@@ -161,7 +161,7 @@ Second, add the following entries to the ``Operations`` section of ``appsettings
        "Name": "$evaluate-measure",
        "Level": [ "Type", "Instance" ],
        "Enabled": true,
-       "OperationScope": "http://server.fire.ly/auth/scope/dqm-operation",
+       "OperationScope": "http://hl7.org/fhir/OperationDefinition/Measure-evaluate-measure",
        "RequireAuthorization": "WhenAuthEnabled",
        "RequireTenant": "WhenTenancyEnabled"
      },
@@ -169,7 +169,7 @@ Second, add the following entries to the ``Operations`` section of ``appsettings
        "Name": "$cql",
        "Level": [ "System" ],
        "Enabled": true,
-       "OperationScope": "http://server.fire.ly/auth/scope/dqm-operation",
+       "OperationScope": "http://hl7.org/fhir/uv/cql/OperationDefinition/cql-cql",
        "RequireAuthorization": "WhenAuthEnabled",
        "RequireTenant": "WhenTenancyEnabled"
      },
@@ -177,7 +177,7 @@ Second, add the following entries to the ``Operations`` section of ``appsettings
        "Name": "$data-requirements",
        "Level": [ "Type", "Instance" ],
        "Enabled": true,
-       "OperationScope": "http://server.fire.ly/auth/scope/dqm-operation",
+       "OperationScope": "http://hl7.org/fhir/OperationDefinition/Library-data-requirements",
        "RequireAuthorization": "WhenAuthEnabled",
        "RequireTenant": "WhenTenancyEnabled"
      }
@@ -187,7 +187,7 @@ For a full description of each ``Operations`` property, see :ref:`fs_settings_re
 
 The ``OperationScope`` in this example is optional, and we suggest that you set it. It takes effect when
 :ref:`SMART on FHIR authorization <feature_accesscontrol>` is enabled: a client then needs this scope in its access token
-to call the operation. You can choose the value of the scope yourself. Without an ``OperationScope``, every client with a
+to call the operation. As for every operation in Firely Server, the scope is the URL of the operation. Without an ``OperationScope``, every client with a
 valid access token can call the operations. The dQM operations do not apply the resource scopes of the token to the data
 that they read, so read :ref:`feature_qualitymeasures_authorization` before you give a client access.
 

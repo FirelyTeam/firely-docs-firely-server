@@ -77,13 +77,30 @@ section covers both data requirements operations.
        "Name": "$evaluate-measure",
        "Level": [ "Type", "Instance" ],
        "Enabled": true,
-       "OperationScope": "http://server.fire.ly/auth/scope/dqm-operation",
+       "OperationScope": "http://hl7.org/fhir/OperationDefinition/Measure-evaluate-measure",
        "RequireAuthorization": "WhenAuthEnabled",
        "RequireTenant": "WhenTenancyEnabled"
      }
    }
 
-You can choose the value of the scope yourself, and use one scope for all dQM operations or a separate scope for each.
+The operation scope is a regular operation scope of Firely Server: each operation has its own scope, which is the URL
+of the operation.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Entry in ``Operations``
+     - ``OperationScope``
+   * - ``$evaluate``
+     - ``http://hl7.org/fhir/uv/cql/OperationDefinition/cql-library-evaluate``
+   * - ``$evaluate-measure``
+     - ``http://hl7.org/fhir/OperationDefinition/Measure-evaluate-measure``
+   * - ``$cql``
+     - ``http://hl7.org/fhir/uv/cql/OperationDefinition/cql-cql``
+   * - ``$data-requirements``
+     - ``http://hl7.org/fhir/OperationDefinition/Library-data-requirements``
+
+The ``$data-requirements`` entry has one scope, which guards both ``Library/$data-requirements`` and ``Measure/$data-requirements``.
 In Firely Auth, add the scope to the ``AllowedOperationScopes`` of each client that may call the operation,
 see :ref:`firely_auth_settings_clients`.
 

@@ -56,7 +56,11 @@ Authorization
    can reach the client in the result, as a boolean, a number or a list of resources. Give access to these operations
    only to clients that may read all data.
 
-Firely Server does not support authorization of the dQM operations per patient, per user or per resource type. With
+Firely Server does not support authorization of the dQM operations per patient, per user or per resource type.
+This is on purpose. A measure or a library gives a correct result only if it can read all data that its logic needs.
+If the authorization hid some resources from the evaluation, the result would be wrong without any sign of it:
+a patient could drop out of a numerator or a denominator because an ``Observation`` or an ``Encounter`` was hidden,
+and the ``MeasureReport`` would look complete. With
 :ref:`SMART on FHIR authorization <feature_accesscontrol>` enabled, access is decided for the operation as a whole,
 by the ``OperationScope`` of the operation in the ``Operations`` section of the :ref:`appsettings <disable_interactions>`:
 

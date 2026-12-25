@@ -235,7 +235,7 @@ The export excludes patients that have opted out, as described in :ref:`davinci_
 
 .. note::
 
-	The ``decision`` and ``DaVinci-pdex-provider-access-use-case`` search parameters are deprecated and will be removed in a future version. Both keep working when loaded, and the export logs a warning for each. Use the PDex ``provision-type`` search parameter instead of ``decision``, and the ``provider-access`` category instead of the root extension.
+	The ``decision`` and ``DaVinci-pdex-provider-access-use-case`` search parameters are deprecated and will be removed in a future version. Both keep working when loaded, and the export logs a warning for each. Use the PDex ``provision-type`` search parameter instead of ``decision``, and the ``provider-access`` category instead of the ``pdex-provider-access-use-case`` extension.
 
 	``$davinci-data-export`` answers ``501 Not Implemented`` when the ``category`` search parameter of Consent is not supported, or when Provider Access Consents exist but none of them is indexed for ``Consent.provision.type``.
 
@@ -251,8 +251,12 @@ A patient opts out of Provider Access with a Provider Access Consent (`PDex Prov
 Firely Server recognises a Provider Access Consent by any of these:
 
 * the category ``http://hl7.org/fhir/us/davinci-pdex/CodeSystem/pdex-consent-api-purpose|provider-access``, as PDex 2.2.0 requires;
-* the profile ``http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-provider-consent`` in ``meta.profile``, unless the deprecated root extension ``pdex-provider-access-use-case`` is set to ``false``;
-* the deprecated root extension ``pdex-provider-access-use-case`` set to ``true``.
+* the profile ``http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-provider-consent`` in ``meta.profile``, unless the deprecated extension ``pdex-provider-access-use-case`` is set to ``false``;
+* the deprecated extension ``pdex-provider-access-use-case`` set to ``true``.
+
+Firely Server reads the ``pdex-provider-access-use-case`` extension through the ``DaVinci-pdex-provider-access-use-case`` search parameter, if you loaded one. The search parameter decides where the extension is read. PDex 2.2.0 places the extension on ``Consent.provision.action``.
+
+The category wins over the extension. A deny Consent with the ``provider-access`` category is an opt-out, also when its ``pdex-provider-access-use-case`` extension is set to ``false``. Every Consent that conforms to the PDex 2.2.0 profile has this category.
 
 **Opting out of every provider.** A deny Consent that names no provider excludes the patient from the export of every Group. So does a deny Consent whose named providers identify none of the current Groups in the tenant of the export. With virtual tenants, a Group in another tenant does not count.
 
@@ -383,29 +387,31 @@ In order to restrict a client to only these operations, the SMART security token
 * The client uses the ``client_credentials`` flow.
 * fhirUser = { a reference to a Device resource representing the client }
 
-Since all other access is denied, the client will also have to be granted read access to the resources, used in these operations. This can be done using an AccessPolicy, referencing an AccessPolicyDefinition (see :ref:`feature_accesscontrol_permissions`)
+Since all other access is denied, the client will also have to be granted read access to the resources, used in these operations. This can be done using an AccessPolicy, referencing an AccessPolicyDefinition (see :ref:`feature_accesscontrol_permissions`). The example below also limits the client to its own attribution list: the scope on ``Group`` selects the Group by the NPI of the provider. Because of that, each client needs its own AccessPolicyDefinition.
 
 .. code-block:: http
 
-   	PUT [firely-server-base]/administration/AccessPolicyDefinition/AtrClientGroups HTTP/1.1
+   	PUT [firely-server-base]/administration/AccessPolicyDefinition/AtrClientAbc HTTP/1.1
    	Content-Type: application/fhir+json
 
 .. code-block:: json
 
 	{
   		"resourceType": "AccessPolicyDefinition",
-  		"id": "AtrClientGroups",
-  		"url": "[firely-server-base]/administration/AccessPolicyDefinition/AtrClientGroups",
+  		"id": "AtrClientAbc",
+  		"url": "[firely-server-base]/administration/AccessPolicyDefinition/AtrClientAbc",
   		"status": "active",
   		"policy": [{
     		"type": { "coding": [{ "code": "smart-v2" }] },
-    		"restriction": ["system/Group.rs", "system/Consent.rs", "system/Coverage.rs", "system/Patient.rs"]
+    		"restriction": ["system/Group.rs?identifier=http://hl7.org/fhir/sid/us-npi|1234567890", "system/Consent.rs", "system/Coverage.rs", "system/Patient.rs"]
   		}]
 	}
 
 .. note::
 
-  ``$davinci-data-export`` refuses the export with ``501 Not Implemented`` when a read scope for one of the exported resource types (``Group``, ``Patient``, ``Coverage`` and the other ATR types, and ``Consent``) is restricted with search parameters, whether that restriction comes from the access token itself or from the client's AccessPolicy, such as this AccessPolicyDefinition. Grant these types with plain ``system/<Type>.rs`` scopes, without search parameters.
+  ``$davinci-data-export`` refuses the export with ``501 Not Implemented`` when a read scope for one of the exported resource types other than ``Group`` (``Patient``, ``Coverage`` and the other ATR types, and ``Consent``) is restricted with search parameters, whether that restriction comes from the access token itself or from the client's AccessPolicy, such as this AccessPolicyDefinition. Grant these types with plain ``system/<Type>.rs`` scopes, without search parameters.
+
+  A read scope on ``Group`` may have search parameters, as in this example. Any search parameter that selects the attribution list can be used, such as ``system/Group.rs?_id=example-group``. The client can then export only the Groups that the scope selects. For any other Group, the export is refused with ``404 Not Found``.
 
 As you can see, only the most necessary resource types are allowed here. If you would like to allow the client to receive additional resource types (as used in the _type parameter for the export), add them to the 'restriction' array.
 
@@ -420,6 +426,6 @@ As you can see, only the most necessary resource types are allowed here. If you 
   		"resourceType": "AccessPolicy",
   		"id": "atr-client-abc",
   		"subject": [{ "reference": "[the fhirUser in the token]" }],
-  		"instantiatesCanonical": ["[firely-server-base]/administration/AccessPolicyDefinition/AtrClientGroups"]
+  		"instantiatesCanonical": ["[firely-server-base]/administration/AccessPolicyDefinition/AtrClientAbc"]
 	}
 
